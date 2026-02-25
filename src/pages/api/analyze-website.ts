@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 
 interface AnalysisRequest {
   websiteUrl: string;
-  userEmail: string;
 }
 
 export default async function handler(
@@ -16,10 +15,10 @@ export default async function handler(
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { websiteUrl, userEmail }: AnalysisRequest = req.body;
+  const { websiteUrl }: AnalysisRequest = req.body;
 
-  if (!websiteUrl || !userEmail) {
-    return res.status(400).json({ error: "Missing required fields" });
+  if (!websiteUrl) {
+    return res.status(400).json({ error: "Website URL is required" });
   }
 
   try {
@@ -42,11 +41,10 @@ export default async function handler(
     const brandDNA = await analyzer.analyzeBrand(pages);
 
     // 3. Save to database (brand_profiles table)
-    // Note: We use userEmail directly as per schema, and map color_palette to brand_colors
     const { data: analysis, error: dbError } = await supabase
       .from("brand_profiles")
       .insert({
-        user_email: userEmail,
+        user_email: "test@example.com", // Placeholder for testing
         website_url: websiteUrl,
         company_name: brandDNA.company_name,
         tagline: brandDNA.tagline,
@@ -54,10 +52,10 @@ export default async function handler(
         target_audience: brandDNA.target_audience,
         tone_of_voice: brandDNA.tone_of_voice,
         key_differentiators: brandDNA.key_differentiators,
-        brand_colors: brandDNA.color_palette, // Mapped from color_palette
+        brand_colors: brandDNA.color_palette,
         industry: brandDNA.industry,
         status: "draft",
-        raw_analysis_data: brandDNA as any // Store full raw JSON
+        raw_analysis_data: brandDNA as any
       })
       .select()
       .single();
