@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { WebCrawler } from "@/lib/crawler";
+import { WebsiteCrawler } from "@/lib/crawler";
 import { OpenAIAnalyzer } from "@/lib/openaiAnalyzer";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -24,8 +24,9 @@ export default async function handler(
 
   try {
     // 1. Crawl website
-    const crawler = new WebCrawler();
-    const pages = await crawler.crawl(websiteUrl, 5);
+    const crawler = new WebsiteCrawler(websiteUrl, 5);
+    const crawlResult = await crawler.crawl();
+    const pages = crawlResult.pages;
 
     if (pages.length === 0) {
       return res.status(400).json({ error: "Could not extract content from website" });
@@ -40,23 +41,12 @@ export default async function handler(
     const analyzer = new OpenAIAnalyzer(openaiKey);
     const brandDNA = await analyzer.analyzeBrand(pages);
 
-    // 3. Get user profile by email
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("email", userEmail)
-      .single();
-
-    if (profileError || !profile) {
-      console.error("Profile lookup error:", profileError);
-      return res.status(404).json({ error: "User profile not found" });
-    }
-
-    // 4. Save to database
+    // 3. Save to database (brand_profiles table)
+    // Note: We use userEmail directly as per schema, and map color_palette to brand_colors
     const { data: analysis, error: dbError } = await supabase
-      .from("brand_analyses")
+      .from("brand_profiles")
       .insert({
-        user_id: profile.id,
+        user_email: userEmail,
         website_url: websiteUrl,
         company_name: brandDNA.company_name,
         tagline: brandDNA.tagline,
@@ -64,16 +54,17 @@ export default async function handler(
         target_audience: brandDNA.target_audience,
         tone_of_voice: brandDNA.tone_of_voice,
         key_differentiators: brandDNA.key_differentiators,
-        color_palette: brandDNA.color_palette,
+        brand_colors: brandDNA.color_palette, // Mapped from color_palette
         industry: brandDNA.industry,
-        status: "draft"
+        status: "draft",
+        raw_analysis_data: brandDNA as any // Store full raw JSON
       })
       .select()
       .single();
 
     if (dbError) {
       console.error("Database error:", dbError);
-      return res.status(500).json({ error: "Failed to save analysis" });
+      return res.status(500).json({ error: "Failed to save analysis", details: dbError.message });
     }
 
     return res.status(200).json({
