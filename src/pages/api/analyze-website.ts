@@ -1,84 +1,92 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { WebsiteCrawler } from "@/lib/crawler";
-import { GeminiAnalyzer } from "@/lib/geminiAnalyzer";
-import { brandAnalysisService } from "@/services/brandAnalysisService";
+import { WebCrawler } from "@/lib/crawler";
+import { OpenAIAnalyzer } from "@/lib/openaiAnalyzer";
+import { supabase } from "@/integrations/supabase/client";
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+interface AnalysisRequest {
+  websiteUrl: string;
+  userEmail: string;
+}
+
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse
+) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  // Expect userEmail instead of userId to match schema
-  const { websiteUrl, userEmail } = req.body;
+  const { websiteUrl, userEmail }: AnalysisRequest = req.body;
 
-  if (!websiteUrl) {
-    return res.status(400).json({ error: "websiteUrl is required" });
-  }
-
-  // Validate URL format
-  try {
-    new URL(websiteUrl);
-  } catch {
-    return res.status(400).json({ error: "Invalid URL format" });
-  }
-
-  const geminiApiKey = process.env.GEMINI_API_KEY;
-  if (!geminiApiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY not configured" });
+  if (!websiteUrl || !userEmail) {
+    return res.status(400).json({ error: "Missing required fields" });
   }
 
   try {
-    // Create analysis job
-    const job = await brandAnalysisService.createAnalysisJob(websiteUrl);
+    // 1. Crawl website
+    const crawler = new WebCrawler();
+    const pages = await crawler.crawl(websiteUrl, 5);
 
-    // Start processing (async - don't wait)
-    // Pass userEmail to process function
-    processAnalysis(job.id, websiteUrl, userEmail, geminiApiKey).catch(error => {
-      console.error("Analysis failed:", error);
-      brandAnalysisService.updateJobStatus(job.id, "failed", error.message);
-    });
+    if (pages.length === 0) {
+      return res.status(400).json({ error: "Could not extract content from website" });
+    }
 
-    // Return job ID immediately
-    return res.status(202).json({
+    // 2. Analyze with OpenAI
+    const openaiKey = process.env.OPENAI_API_KEY;
+    if (!openaiKey) {
+      return res.status(500).json({ error: "OpenAI API key not configured" });
+    }
+
+    const analyzer = new OpenAIAnalyzer(openaiKey);
+    const brandDNA = await analyzer.analyzeBrand(pages);
+
+    // 3. Get user profile by email
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("email", userEmail)
+      .single();
+
+    if (profileError || !profile) {
+      console.error("Profile lookup error:", profileError);
+      return res.status(404).json({ error: "User profile not found" });
+    }
+
+    // 4. Save to database
+    const { data: analysis, error: dbError } = await supabase
+      .from("brand_analyses")
+      .insert({
+        user_id: profile.id,
+        website_url: websiteUrl,
+        company_name: brandDNA.company_name,
+        tagline: brandDNA.tagline,
+        core_services: brandDNA.core_services,
+        target_audience: brandDNA.target_audience,
+        tone_of_voice: brandDNA.tone_of_voice,
+        key_differentiators: brandDNA.key_differentiators,
+        color_palette: brandDNA.color_palette,
+        industry: brandDNA.industry,
+        status: "draft"
+      })
+      .select()
+      .single();
+
+    if (dbError) {
+      console.error("Database error:", dbError);
+      return res.status(500).json({ error: "Failed to save analysis" });
+    }
+
+    return res.status(200).json({
       success: true,
-      jobId: job.id,
-      message: "Analysis started. Check status at /api/job-status"
+      analysisId: analysis.id,
+      brandDNA
     });
-  } catch (error) {
-    console.error("Failed to create analysis job:", error);
-    return res.status(500).json({ error: "Failed to start analysis" });
+
+  } catch (error: any) {
+    console.error("Analysis error:", error);
+    return res.status(500).json({ 
+      error: error.message || "Analysis failed",
+      details: error.toString()
+    });
   }
-}
-
-async function processAnalysis(
-  jobId: string,
-  websiteUrl: string,
-  userEmail: string | undefined,
-  geminiApiKey: string
-) {
-  await brandAnalysisService.updateJobStatus(jobId, "crawling");
-
-  // Step 1: Crawl website
-  const crawler = new WebsiteCrawler(websiteUrl, 25);
-  const { pages, totalPages } = await crawler.crawl();
-
-  if (pages.length === 0) {
-    throw new Error("Failed to crawl website - no pages found");
-  }
-
-  // Update status with crawl stats
-  await brandAnalysisService.updateJobStatus(jobId, "analyzing", undefined, pages.length, totalPages);
-
-  // Step 2: Analyze with Gemini
-  const analyzer = new GeminiAnalyzer(geminiApiKey);
-  const brandDNA = await analyzer.analyzeBrand(pages);
-
-  // Step 3: Save to database
-  // Pass userEmail (fallback to anonymous if undefined inside service)
-  const profile = await brandAnalysisService.createBrandProfile(jobId, brandDNA, userEmail || "", websiteUrl);
-
-  // Step 4: Generate share token
-  await brandAnalysisService.generateShareToken(profile.id);
-
-  await brandAnalysisService.updateJobStatus(jobId, "completed");
 }
