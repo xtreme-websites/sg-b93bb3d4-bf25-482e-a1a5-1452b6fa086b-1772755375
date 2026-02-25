@@ -41,7 +41,22 @@ export default function Dashboard() {
   const loadProfile = async (id: string) => {
     try {
       const profile = await brandAnalysisService.getProfile(id);
-      setBrandDNA(profile.analysis_data as BrandDNA);
+      // Map database columns back to BrandDNA interface if raw_analysis_data is missing properties
+      // or prioritize raw_analysis_data if available
+      const rawData = profile.raw_analysis_data as unknown as BrandDNA;
+      
+      const mergedData: BrandDNA = {
+        company_name: profile.company_name || rawData?.company_name || "",
+        tagline: profile.tagline || rawData?.tagline,
+        core_services: profile.core_services || rawData?.core_services || [],
+        target_audience: profile.target_audience || rawData?.target_audience || "",
+        tone_of_voice: profile.tone_of_voice || rawData?.tone_of_voice || "",
+        key_differentiators: profile.key_differentiators || rawData?.key_differentiators || [],
+        color_palette: profile.brand_colors || rawData?.color_palette || [],
+        industry: profile.industry || rawData?.industry
+      };
+
+      setBrandDNA(mergedData);
       
       // Generate share token if not exists
       const token = await brandAnalysisService.generateShareToken(id);

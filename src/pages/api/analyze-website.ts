@@ -8,7 +8,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { websiteUrl, userId } = req.body;
+  // Expect userEmail instead of userId to match schema
+  const { websiteUrl, userEmail } = req.body;
 
   if (!websiteUrl) {
     return res.status(400).json({ error: "websiteUrl is required" });
@@ -28,10 +29,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     // Create analysis job
-    const job = await brandAnalysisService.createAnalysisJob(websiteUrl, userId);
+    const job = await brandAnalysisService.createAnalysisJob(websiteUrl);
 
     // Start processing (async - don't wait)
-    processAnalysis(job.id, websiteUrl, userId, geminiApiKey).catch(error => {
+    // Pass userEmail to process function
+    processAnalysis(job.id, websiteUrl, userEmail, geminiApiKey).catch(error => {
       console.error("Analysis failed:", error);
       brandAnalysisService.updateJobStatus(job.id, "failed", error.message);
     });
@@ -51,25 +53,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 async function processAnalysis(
   jobId: string,
   websiteUrl: string,
-  userId: string | undefined,
+  userEmail: string | undefined,
   geminiApiKey: string
 ) {
-  await brandAnalysisService.updateJobStatus(jobId, "processing");
+  await brandAnalysisService.updateJobStatus(jobId, "crawling");
 
   // Step 1: Crawl website
   const crawler = new WebsiteCrawler(websiteUrl, 25);
-  const { pages } = await crawler.crawl();
+  const { pages, totalPages } = await crawler.crawl();
 
   if (pages.length === 0) {
     throw new Error("Failed to crawl website - no pages found");
   }
+
+  // Update status with crawl stats
+  await brandAnalysisService.updateJobStatus(jobId, "analyzing", undefined, pages.length, totalPages);
 
   // Step 2: Analyze with Gemini
   const analyzer = new GeminiAnalyzer(geminiApiKey);
   const brandDNA = await analyzer.analyzeBrand(pages);
 
   // Step 3: Save to database
-  const profile = await brandAnalysisService.createBrandProfile(jobId, brandDNA, userId);
+  // Pass userEmail (fallback to anonymous if undefined inside service)
+  const profile = await brandAnalysisService.createBrandProfile(jobId, brandDNA, userEmail || "", websiteUrl);
 
   // Step 4: Generate share token
   await brandAnalysisService.generateShareToken(profile.id);

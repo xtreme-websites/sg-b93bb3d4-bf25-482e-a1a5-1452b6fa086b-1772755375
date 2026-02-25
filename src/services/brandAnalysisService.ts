@@ -17,12 +17,11 @@ interface BrandDNAData {
 
 export const brandAnalysisService = {
   // Create a new analysis job
-  async createAnalysisJob(websiteUrl: string, userId?: string) {
+  async createAnalysisJob(websiteUrl: string) {
     const { data, error } = await supabase
       .from("analysis_jobs")
       .insert({
         website_url: websiteUrl,
-        user_id: userId,
         status: "pending"
       })
       .select()
@@ -35,12 +34,16 @@ export const brandAnalysisService = {
   // Update job status
   async updateJobStatus(
     jobId: string,
-    status: "pending" | "processing" | "completed" | "failed",
-    errorMessage?: string
+    status: "pending" | "crawling" | "analyzing" | "completed" | "failed",
+    errorMessage?: string,
+    pagesCrawled?: number,
+    totalPages?: number
   ) {
-    const updates: Partial<AnalysisJob> = { status };
+    const updates: any = { status };
     if (errorMessage) updates.error_message = errorMessage;
     if (status === "completed") updates.completed_at = new Date().toISOString();
+    if (pagesCrawled !== undefined) updates.pages_crawled = pagesCrawled;
+    if (totalPages !== undefined) updates.total_pages = totalPages;
 
     const { error } = await supabase
       .from("analysis_jobs")
@@ -51,20 +54,24 @@ export const brandAnalysisService = {
   },
 
   // Create brand profile from analysis
-  async createBrandProfile(jobId: string, data: BrandDNAData, userId?: string) {
+  async createBrandProfile(jobId: string, data: BrandDNAData, userEmail: string, websiteUrl: string) {
+    // Ensure we have a user email, fallback if needed for the constraint
+    const email = userEmail || "anonymous@example.com";
+
     const { data: profile, error } = await supabase
       .from("brand_profiles")
       .insert({
-        user_id: userId,
+        user_email: email,
+        website_url: websiteUrl,
         company_name: data.company_name,
         tagline: data.tagline,
         core_services: data.core_services,
         target_audience: data.target_audience,
         tone_of_voice: data.tone_of_voice,
         key_differentiators: data.key_differentiators,
-        color_palette: data.color_palette,
+        brand_colors: data.color_palette,
         industry: data.industry,
-        analysis_data: data
+        raw_analysis_data: data as any // Store full JSON
       })
       .select()
       .single();
@@ -94,12 +101,23 @@ export const brandAnalysisService = {
 
   // Update profile
   async updateProfile(profileId: string, updates: Partial<BrandDNAData>) {
+    // Map partial updates to columns
+    const dbUpdates: any = {
+      raw_analysis_data: updates as any // Update JSON
+    };
+    
+    if (updates.company_name) dbUpdates.company_name = updates.company_name;
+    if (updates.tagline) dbUpdates.tagline = updates.tagline;
+    if (updates.core_services) dbUpdates.core_services = updates.core_services;
+    if (updates.target_audience) dbUpdates.target_audience = updates.target_audience;
+    if (updates.tone_of_voice) dbUpdates.tone_of_voice = updates.tone_of_voice;
+    if (updates.key_differentiators) dbUpdates.key_differentiators = updates.key_differentiators;
+    if (updates.color_palette) dbUpdates.brand_colors = updates.color_palette;
+    if (updates.industry) dbUpdates.industry = updates.industry;
+
     const { data, error } = await supabase
       .from("brand_profiles")
-      .update({
-        ...updates,
-        analysis_data: updates as BrandDNAData
-      })
+      .update(dbUpdates)
       .eq("id", profileId)
       .select()
       .single();
