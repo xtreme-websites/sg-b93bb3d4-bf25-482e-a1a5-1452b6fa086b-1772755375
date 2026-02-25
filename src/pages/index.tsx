@@ -10,14 +10,13 @@ import { useToast } from "@/hooks/use-toast";
 export default function Home() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "processing" | "completed" | "failed">("idle");
   const { toast } = useToast();
 
   const handleAnalyze = async () => {
     if (!url) {
       toast({
-        title: "Required Fields",
+        title: "Required Field",
         description: "Please enter a website URL",
         variant: "destructive"
       });
@@ -42,48 +41,23 @@ export default function Home() {
         throw new Error(data.error || "Analysis failed");
       }
 
-      setJobId(data.jobId);
-      pollJobStatus(data.jobId);
+      // Success - redirect to dashboard
+      setStatus("completed");
+      setLoading(false);
+      
+      setTimeout(() => {
+        window.location.href = `/dashboard?profileId=${data.analysisId}`;
+      }, 1000);
+      
     } catch (error) {
       setStatus("failed");
+      setLoading(false);
       toast({
         title: "Analysis Failed",
         description: error instanceof Error ? error.message : "Something went wrong",
         variant: "destructive"
       });
-      setLoading(false);
     }
-  };
-
-  const pollJobStatus = async (id: string) => {
-    const interval = setInterval(async () => {
-      try {
-        const response = await fetch(`/api/job-status/${id}`);
-        const job = await response.json();
-
-        if (job.status === "completed") {
-          clearInterval(interval);
-          setStatus("completed");
-          setLoading(false);
-          
-          // Redirect to dashboard
-          window.location.href = `/dashboard?profileId=${job.profile_id}`;
-        } else if (job.status === "failed") {
-          clearInterval(interval);
-          setStatus("failed");
-          setLoading(false);
-          toast({
-            title: "Analysis Failed",
-            description: job.error_message || "Something went wrong",
-            variant: "destructive"
-          });
-        }
-      } catch (error) {
-        clearInterval(interval);
-        setStatus("failed");
-        setLoading(false);
-      }
-    }, 2000);
   };
 
   return (
@@ -187,7 +161,7 @@ export default function Home() {
               },
               {
                 title: "AI-Powered Extraction",
-                description: "Gemini AI synthesizes your brand identity from all content"
+                description: "OpenAI analyzes and synthesizes your brand identity from all content"
               },
               {
                 title: "Shareable Context",
