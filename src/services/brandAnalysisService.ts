@@ -165,11 +165,11 @@ export const brandAnalysisService = {
   },
 
   // List all profiles for a user
-  async listUserProfiles(userId: string) {
+  async listUserProfiles(userEmail: string) {
     const { data, error } = await supabase
       .from("brand_profiles")
       .select("*")
-      .eq("user_id", userId)
+      .eq("user_email", userEmail)
       .order("created_at", { ascending: false });
 
     if (error) throw error;
