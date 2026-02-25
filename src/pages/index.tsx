@@ -9,16 +9,17 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function Home() {
   const [url, setUrl] = useState("");
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "processing" | "completed" | "failed">("idle");
   const { toast } = useToast();
 
   const handleAnalyze = async () => {
-    if (!url) {
+    if (!url || !email) {
       toast({
-        title: "URL Required",
-        description: "Please enter a website URL to analyze",
+        title: "Required Fields",
+        description: "Please enter both website URL and your email",
         variant: "destructive"
       });
       return;
@@ -31,7 +32,10 @@ export default function Home() {
       const response = await fetch("/api/analyze-website", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ websiteUrl: url })
+        body: JSON.stringify({ 
+          website_url: url,
+          user_email: email
+        })
       });
 
       const data = await response.json();
@@ -145,6 +149,15 @@ export default function Home() {
                   )}
                 </Button>
               </div>
+
+              <Input
+                type="email"
+                placeholder="your@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={loading}
+                className="text-lg"
+              />
 
               {/* Status Messages */}
               {status === "processing" && (
