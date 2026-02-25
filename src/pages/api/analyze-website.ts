@@ -4,7 +4,7 @@ import { OpenAIAnalyzer } from "@/lib/openaiAnalyzer";
 import { supabase } from "@/integrations/supabase/client";
 
 interface AnalysisRequest {
-  websiteUrl: string;
+  website_url: string;
 }
 
 export default async function handler(
@@ -15,15 +15,15 @@ export default async function handler(
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { websiteUrl }: AnalysisRequest = req.body;
+  const { website_url }: AnalysisRequest = req.body;
 
-  if (!websiteUrl) {
+  if (!website_url) {
     return res.status(400).json({ error: "Website URL is required" });
   }
 
   try {
     // 1. Crawl website
-    const crawler = new WebsiteCrawler(websiteUrl, 5);
+    const crawler = new WebsiteCrawler(website_url, 5);
     const crawlResult = await crawler.crawl();
     const pages = crawlResult.pages;
 
@@ -45,7 +45,7 @@ export default async function handler(
       .from("brand_profiles")
       .insert({
         user_email: "test@example.com", // Placeholder for testing
-        website_url: websiteUrl,
+        website_url: website_url,
         company_name: brandDNA.company_name,
         tagline: brandDNA.tagline,
         core_services: brandDNA.core_services,
