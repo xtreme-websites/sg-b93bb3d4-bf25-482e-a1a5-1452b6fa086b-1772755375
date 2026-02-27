@@ -7,6 +7,15 @@ interface PageContent {
   headings: string[];
   content: string;
   links: string[];
+  socialLinks?: {
+    facebook?: string;
+    instagram?: string;
+    twitter?: string;
+    linkedin?: string;
+    tiktok?: string;
+    pinterest?: string;
+    youtube?: string;
+  };
 }
 
 interface CrawlResult {
@@ -40,6 +49,33 @@ export class WebsiteCrawler {
     return true;
   }
 
+  private extractSocialLinks($: cheerio.CheerioAPI): PageContent["socialLinks"] {
+    const socialLinks: PageContent["socialLinks"] = {};
+    
+    // Find all links on the page
+    $("a[href]").each((_, el) => {
+      const href = $(el).attr("href")?.toLowerCase() || "";
+      
+      if (href.includes("facebook.com/") || href.includes("fb.com/")) {
+        socialLinks.facebook = $(el).attr("href");
+      } else if (href.includes("instagram.com/")) {
+        socialLinks.instagram = $(el).attr("href");
+      } else if (href.includes("twitter.com/") || href.includes("x.com/")) {
+        socialLinks.twitter = $(el).attr("href");
+      } else if (href.includes("linkedin.com/")) {
+        socialLinks.linkedin = $(el).attr("href");
+      } else if (href.includes("tiktok.com/")) {
+        socialLinks.tiktok = $(el).attr("href");
+      } else if (href.includes("pinterest.com/")) {
+        socialLinks.pinterest = $(el).attr("href");
+      } else if (href.includes("youtube.com/") || href.includes("youtu.be/")) {
+        socialLinks.youtube = $(el).attr("href");
+      }
+    });
+    
+    return Object.keys(socialLinks).length > 0 ? socialLinks : undefined;
+  }
+
   private async fetchPage(url: string): Promise<PageContent | null> {
     try {
       const response = await fetch(url, {
@@ -55,7 +91,7 @@ export class WebsiteCrawler {
       const $ = cheerio.load(html);
 
       // Remove script and style tags
-      $("script, style, nav, footer, header").remove();
+      $("script, style, nav, header").remove();
 
       // Extract title
       const title = $("title").text().trim() || $("h1").first().text().trim();
@@ -71,7 +107,7 @@ export class WebsiteCrawler {
       });
 
       // Extract main content (first 1000 words)
-      const content = $("main, article, .content, #content, body")
+      const content = $("main, article, .content, #content, footer, body")
         .first()
         .text()
         .replace(/\s+/g, " ")
@@ -96,13 +132,17 @@ export class WebsiteCrawler {
         }
       });
 
+      // Extract social links
+      const socialLinks = this.extractSocialLinks($);
+
       return {
         url,
         title,
         metaDescription,
         headings: headings.slice(0, 10), // Top 10 headings
         content,
-        links: [...new Set(links)] // Unique links
+        links: [...new Set(links)], // Unique links
+        socialLinks
       };
     } catch (error) {
       console.error(`Failed to fetch ${url}:`, error);
@@ -111,7 +151,7 @@ export class WebsiteCrawler {
   }
 
   private prioritizeUrls(urls: string[]): string[] {
-    const priority = ["about", "services", "products", "team", "contact"];
+    const priority = ["about", "services", "products", "team", "contact", "footer"];
     return urls.sort((a, b) => {
       const aLower = a.toLowerCase();
       const bLower = b.toLowerCase();
