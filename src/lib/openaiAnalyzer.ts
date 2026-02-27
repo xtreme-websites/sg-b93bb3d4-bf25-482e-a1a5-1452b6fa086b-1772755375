@@ -200,4 +200,54 @@ INSTRUCTIONS:
       throw new Error("Failed to extract structured brand data from analysis");
     }
   }
+
+  // Quick analysis for initial dashboard load (bare minimum fields)
+  async analyzeQuick(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    if (pages.length === 0) {
+      throw new Error("No pages to analyze");
+    }
+
+    const pagesText = pages.map((page, idx) => `
+=== PAGE ${idx + 1}: ${page.url} ===
+TITLE: ${page.title}
+META: ${page.metaDescription}
+HEADINGS: ${page.headings.slice(0, 5).join(" | ")}
+CONTENT: ${page.content.slice(0, 500)}
+`).join("\n");
+
+    const quickPrompt = `Extract only the essential brand information from this website content:
+
+${pagesText}
+
+Return valid JSON with: company_name, tagline, industry, core_services (array), website_url`;
+
+    const completion = await this.openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: "Extract basic brand info only. Respond with valid JSON."
+        },
+        {
+          role: "user",
+          content: quickPrompt
+        }
+      ],
+      temperature: 0.5,
+      response_format: { type: "json_object" }
+    });
+
+    const responseText = completion.choices[0].message.content;
+
+    if (!responseText) {
+      throw new Error("No response from OpenAI");
+    }
+
+    try {
+      return JSON.parse(responseText);
+    } catch (error) {
+      console.error("Failed to parse quick OpenAI response:", responseText);
+      throw new Error("Failed to extract basic brand data");
+    }
+  }
 }

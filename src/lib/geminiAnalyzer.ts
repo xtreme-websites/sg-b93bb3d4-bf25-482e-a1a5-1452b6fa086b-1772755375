@@ -187,4 +187,46 @@ INSTRUCTIONS:
       throw new Error("Failed to extract structured brand data from analysis");
     }
   }
+
+  // Quick analysis for initial dashboard load (bare minimum fields)
+  async analyzeQuick(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    if (pages.length === 0) {
+      throw new Error("No pages to analyze");
+    }
+
+    const pagesText = pages.map((page, idx) => `
+=== PAGE ${idx + 1}: ${page.url} ===
+TITLE: ${page.title}
+META: ${page.metaDescription}
+HEADINGS: ${page.headings.slice(0, 5).join(" | ")}
+CONTENT: ${page.content.slice(0, 500)}
+`).join("\n");
+
+    const quickPrompt = `Extract only the essential brand information from this website content. Return ONLY valid JSON (no markdown):
+
+${pagesText}
+
+{
+  "company_name": "Company name",
+  "tagline": "Main tagline or slogan",
+  "industry": "Primary industry",
+  "core_services": ["Service 1", "Service 2", "Service 3"],
+  "website_url": "${pages[0]?.url || ''}"
+}`;
+
+    const result = await this.model.generateContent(quickPrompt);
+    const responseText = result.response.text();
+
+    try {
+      const cleanedText = responseText
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
+
+      return JSON.parse(cleanedText);
+    } catch (error) {
+      console.error("Failed to parse quick Gemini response:", responseText);
+      throw new Error("Failed to extract basic brand data");
+    }
+  }
 }
