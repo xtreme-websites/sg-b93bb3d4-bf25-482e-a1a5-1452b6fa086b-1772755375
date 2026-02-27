@@ -26,8 +26,8 @@ export default async function handler(
     console.log("=== Starting analysis for:", website_url);
     
     // 1. Crawl website
-    console.log("Step 1: Crawling website (25 pages)...");
-    const crawler = new WebsiteCrawler(website_url, 25);
+    console.log("Step 1: Crawling website (5 pages for quick analysis)...");
+    const crawler = new WebsiteCrawler(website_url, 5);
     const crawlResult = await crawler.crawl();
     const pages = crawlResult.pages;
     console.log(`✅ Crawled ${pages.length} pages`);
