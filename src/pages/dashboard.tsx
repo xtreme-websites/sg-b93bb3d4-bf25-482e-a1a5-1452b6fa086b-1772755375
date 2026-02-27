@@ -168,7 +168,8 @@ export default function Dashboard() {
   }, [profileId, router.isReady]);
 
   const handleSave = async () => {
-    if (!profileId || !profile) return;
+    const id = Array.isArray(profileId) ? profileId[0] : profileId;
+    if (!id || !profile) return;
 
     setSaving(true);
     try {
@@ -203,7 +204,7 @@ export default function Dashboard() {
           industry: profile.industry,
           brand_colors: profile.color_palette
         })
-        .eq("id", profileId);
+        .eq("id", id);
     } catch (error) {
       toast({
         title: "Error",
@@ -216,7 +217,8 @@ export default function Dashboard() {
   };
 
   const handleEnhanceSection = async (section: Section) => {
-    if (!profileId || !profile) return;
+    const id = Array.isArray(profileId) ? profileId[0] : profileId;
+    if (!id || !profile) return;
 
     setEnhancingSection(section);
     try {
@@ -224,7 +226,7 @@ export default function Dashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profile_id: profileId,
+          profile_id: id,
           section,
           website_url: profile.website_url
         })
@@ -237,7 +239,7 @@ export default function Dashboard() {
       const result = await response.json();
       
       // Reload profile to get updated data
-      await loadProfile(profileId as string);
+      await loadProfile(id);
       
       toast({
         title: "Enhanced!",
