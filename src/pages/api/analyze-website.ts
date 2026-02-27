@@ -77,6 +77,10 @@ export default async function handler(
     const pages = crawlResult.pages;
     console.log(`✓ Crawled ${pages.length} pages`);
 
+    if (crawlResult.socialLinks) {
+      console.log("🔗 Extracted social links:", crawlResult.socialLinks);
+    }
+
     if (pages.length === 0) {
       console.log("❌ No pages crawled");
       return res.status(400).json({ error: "Could not extract content from website" });
@@ -107,6 +111,17 @@ export default async function handler(
     }
 
     console.log("Step 4: Preparing database payload...");
+    
+    // Merge crawler social links with AI analysis (prioritize AI, fallback to crawler)
+    const finalSocialLinks = crawlResult.socialLinks ? {
+      facebook: analysis.social_links?.facebook || crawlResult.socialLinks.facebook || null,
+      instagram: analysis.social_links?.instagram || crawlResult.socialLinks.instagram || null,
+      twitter: analysis.social_links?.twitter || crawlResult.socialLinks.twitter || null,
+      linkedin: analysis.social_links?.linkedin || crawlResult.socialLinks.linkedin || null,
+      tiktok: analysis.social_links?.tiktok || crawlResult.socialLinks.tiktok || null,
+      pinterest: analysis.social_links?.pinterest || crawlResult.socialLinks.pinterest || null
+    } : (analysis.social_links || {});
+
     const dbPayload: any = {
       user_email: "test@example.com",
       website_url: website_url,
@@ -129,7 +144,7 @@ export default async function handler(
       hours_of_operation: analysis.hours_operation || null,
       service_areas: Array.isArray(analysis.service_areas) ? analysis.service_areas : [],
       services_detailed: Array.isArray(analysis.services_detailed) ? analysis.services_detailed : [],
-      social_profiles: analysis.social_links || {},
+      social_profiles: finalSocialLinks,
       payment_methods: Array.isArray(analysis.payment_methods) ? analysis.payment_methods : [],
       core_services: Array.isArray(analysis.core_services) ? analysis.core_services : [],
       industry: analysis.industry || null,
