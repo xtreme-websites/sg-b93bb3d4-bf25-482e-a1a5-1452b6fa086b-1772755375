@@ -201,7 +201,7 @@ INSTRUCTIONS:
     }
   }
 
-  // Quick analysis for initial dashboard load (bare minimum fields)
+  // Quick analysis for initial dashboard load (Company + Contact Info)
   async analyzeQuick(pages: PageContent[]): Promise<Partial<BrandDNA>> {
     if (pages.length === 0) {
       throw new Error("No pages to analyze");
@@ -211,22 +211,22 @@ INSTRUCTIONS:
 === PAGE ${idx + 1}: ${page.url} ===
 TITLE: ${page.title}
 META: ${page.metaDescription}
-HEADINGS: ${page.headings.slice(0, 5).join(" | ")}
-CONTENT: ${page.content.slice(0, 500)}
+HEADINGS: ${page.headings.join(" | ")}
+CONTENT: ${page.content.slice(0, 800)}
 `).join("\n");
 
-    const quickPrompt = `Extract only the essential brand information from this website content:
+    const quickPrompt = `Extract brand information focusing on Company Info and Contact Info from this website:
 
 ${pagesText}
 
-Return valid JSON with: company_name, tagline, industry, core_services (array), website_url`;
+Return JSON with: company_name, tagline, legal_name, business_type, industry, business_category, short_description, long_description, core_services (array), business_email, business_phone, website_url, hours_operation, social_links (object with facebook, instagram, twitter, linkedin)`;
 
     const completion = await this.openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [
         {
           role: "system",
-          content: "Extract basic brand info only. Respond with valid JSON."
+          content: "Extract Company and Contact info. Respond with valid JSON. Use null for missing fields."
         },
         {
           role: "user",

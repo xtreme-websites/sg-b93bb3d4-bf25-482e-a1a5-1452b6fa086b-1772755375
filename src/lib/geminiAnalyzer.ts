@@ -188,7 +188,7 @@ INSTRUCTIONS:
     }
   }
 
-  // Quick analysis for initial dashboard load (bare minimum fields)
+  // Quick analysis for initial dashboard load (Company + Contact Info)
   async analyzeQuick(pages: PageContent[]): Promise<Partial<BrandDNA>> {
     if (pages.length === 0) {
       throw new Error("No pages to analyze");
@@ -198,20 +198,34 @@ INSTRUCTIONS:
 === PAGE ${idx + 1}: ${page.url} ===
 TITLE: ${page.title}
 META: ${page.metaDescription}
-HEADINGS: ${page.headings.slice(0, 5).join(" | ")}
-CONTENT: ${page.content.slice(0, 500)}
+HEADINGS: ${page.headings.join(" | ")}
+CONTENT: ${page.content.slice(0, 800)}
 `).join("\n");
 
-    const quickPrompt = `Extract only the essential brand information from this website content. Return ONLY valid JSON (no markdown):
+    const quickPrompt = `Extract brand information focusing on Company Info and Contact Info from this website. Return ONLY valid JSON (no markdown):
 
 ${pagesText}
 
 {
-  "company_name": "Company name",
-  "tagline": "Main tagline or slogan",
+  "company_name": "Official company name",
+  "tagline": "Main tagline or value proposition",
+  "legal_name": "Legal business name if different",
+  "business_type": "LLC, Corporation, etc.",
   "industry": "Primary industry",
+  "business_category": "Main business category",
+  "short_description": "1-2 sentence elevator pitch",
+  "long_description": "2-3 paragraph description",
   "core_services": ["Service 1", "Service 2", "Service 3"],
-  "website_url": "${pages[0]?.url || ''}"
+  "business_email": "contact email",
+  "business_phone": "phone number",
+  "website_url": "${pages[0]?.url || ''}",
+  "hours_operation": "business hours if found",
+  "social_links": {
+    "facebook": "url or null",
+    "instagram": "url or null",
+    "twitter": "url or null",
+    "linkedin": "url or null"
+  }
 }`;
 
     const result = await this.model.generateContent(quickPrompt);
