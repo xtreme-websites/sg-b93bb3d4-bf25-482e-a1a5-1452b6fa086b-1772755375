@@ -1,8 +1,29 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { WebsiteCrawler } from "@/lib/crawler";
-import { GeminiAnalyzer } from "@/lib/geminiAnalyzer";
-import { OpenAIAnalyzer } from "@/lib/openaiAnalyzer";
-import { supabase } from "@/integrations/supabase/client";
+
+// Lazy imports to avoid module-level initialization issues
+let WebsiteCrawler: any;
+let GeminiAnalyzer: any;
+let OpenAIAnalyzer: any;
+let supabase: any;
+
+async function loadDependencies() {
+  if (!WebsiteCrawler) {
+    const crawlerModule = await import("@/lib/crawler");
+    WebsiteCrawler = crawlerModule.WebsiteCrawler;
+  }
+  if (!GeminiAnalyzer) {
+    const geminiModule = await import("@/lib/geminiAnalyzer");
+    GeminiAnalyzer = geminiModule.GeminiAnalyzer;
+  }
+  if (!OpenAIAnalyzer) {
+    const openaiModule = await import("@/lib/openaiAnalyzer");
+    OpenAIAnalyzer = openaiModule.OpenAIAnalyzer;
+  }
+  if (!supabase) {
+    const supabaseModule = await import("@/integrations/supabase/client");
+    supabase = supabaseModule.supabase;
+  }
+}
 
 interface AnalysisRequest {
   website_url: string;
@@ -12,71 +33,80 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  // Immediate response check
+  console.log("=== ANALYZE API CALLED ===");
+  console.log("Method:", req.method);
+  console.log("URL:", req.url);
+
+  // Method check
   if (req.method !== "POST") {
+    console.log("❌ Method not allowed:", req.method);
     return res.status(405).json({ error: "Method not allowed" });
   }
 
   try {
+    console.log("Step 0: Loading dependencies...");
+    await loadDependencies();
+    console.log("✓ Dependencies loaded");
+
     const { website_url }: AnalysisRequest = req.body;
+    console.log("Request body:", { website_url });
 
     if (!website_url) {
+      console.log("❌ Missing website_url");
       return res.status(400).json({ error: "Website URL is required" });
     }
 
-    console.log("=== Starting analysis for:", website_url);
-    
-    // Check API keys
+    console.log("Step 1: Checking API keys...");
     const geminiKey = process.env.GEMINI_API_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
+    console.log("API Keys:", { 
+      gemini: !!geminiKey, 
+      openai: !!openaiKey 
+    });
 
     if (!geminiKey && !openaiKey) {
+      console.log("❌ No AI API keys configured");
       return res.status(500).json({ 
         error: "No AI API keys configured. Please add GEMINI_API_KEY or OPENAI_API_KEY to your environment variables." 
       });
     }
 
-    console.log("API Keys:", { gemini: !!geminiKey, openai: !!openaiKey });
-
-    // Step 1: Crawl website
-    console.log("Step 1: Crawling...");
+    console.log("Step 2: Starting website crawl...");
     const crawler = new WebsiteCrawler(website_url, 3);
     const crawlResult = await crawler.crawl();
     const pages = crawlResult.pages;
-    
-    console.log(`Crawled ${pages.length} pages`);
+    console.log(`✓ Crawled ${pages.length} pages`);
 
     if (pages.length === 0) {
+      console.log("❌ No pages crawled");
       return res.status(400).json({ error: "Could not extract content from website" });
     }
 
-    // Step 2: AI Analysis
-    console.log("Step 2: AI Analysis...");
+    console.log("Step 3: Running AI analysis...");
     let analysis: any;
     
     try {
       if (geminiKey) {
-        console.log("Using Gemini...");
+        console.log("→ Using Gemini...");
         const geminiAnalyzer = new GeminiAnalyzer(geminiKey);
         analysis = await geminiAnalyzer.analyzeQuick(pages);
+        console.log("✓ Gemini analysis complete");
       } else if (openaiKey) {
-        console.log("Using OpenAI...");
+        console.log("→ Using OpenAI...");
         const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
         analysis = await openaiAnalyzer.analyzeQuick(pages);
+        console.log("✓ OpenAI analysis complete");
       }
     } catch (aiError: any) {
-      console.error("AI Error:", aiError.message);
+      console.error("❌ AI analysis failed:", aiError.message);
+      console.error("AI Error stack:", aiError.stack);
       return res.status(500).json({ 
         error: "AI analysis failed", 
         details: aiError.message 
       });
     }
 
-    console.log("Analysis complete:", Object.keys(analysis || {}));
-
-    // Step 3: Prepare database payload
-    console.log("Step 3: Preparing database payload...");
-    
+    console.log("Step 4: Preparing database payload...");
     const dbPayload: any = {
       user_email: "test@example.com",
       website_url: website_url,
@@ -106,11 +136,9 @@ export default async function handler(
       status: "draft",
       raw_analysis_data: analysis
     };
+    console.log("✓ Payload prepared");
 
-    console.log("Payload keys:", Object.keys(dbPayload));
-
-    // Step 4: Save to database
-    console.log("Step 4: Saving to database...");
+    console.log("Step 5: Saving to database...");
     const { data: analysisData, error: dbError } = await supabase
       .from("brand_profiles")
       .insert(dbPayload)
@@ -118,7 +146,7 @@ export default async function handler(
       .single();
 
     if (dbError) {
-      console.error("Database error:", dbError);
+      console.error("❌ Database error:", dbError);
       return res.status(500).json({ 
         error: "Failed to save analysis", 
         details: dbError.message,
@@ -126,7 +154,7 @@ export default async function handler(
       });
     }
 
-    console.log("✅ Success! ID:", analysisData.id);
+    console.log("✅ SUCCESS! Analysis ID:", analysisData.id);
     
     return res.status(200).json({
       success: true,
@@ -135,10 +163,12 @@ export default async function handler(
     });
 
   } catch (error: any) {
-    console.error("UNEXPECTED ERROR:", error);
+    console.error("❌ UNEXPECTED ERROR:", error);
+    console.error("Error stack:", error.stack);
     return res.status(500).json({ 
       error: "Unexpected error during analysis",
-      details: error.message
+      details: error.message,
+      stack: error.stack
     });
   }
 }
