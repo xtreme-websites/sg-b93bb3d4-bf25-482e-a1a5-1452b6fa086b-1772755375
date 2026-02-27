@@ -82,6 +82,18 @@ const sections = [
   { id: "audience" as Section, label: "Audience Info", icon: Users }
 ];
 
+const PAYMENT_METHODS = [
+  "Cash",
+  "Check", 
+  "Credit Cards",
+  "Bank Account",
+  "Insurance",
+  "PayPal",
+  "Google Pay",
+  "Apple Pay",
+  "Other"
+];
+
 export default function Dashboard() {
   const router = useRouter();
   const { profileId } = router.query;
@@ -973,16 +985,48 @@ export default function Dashboard() {
                     <CardTitle>Payment Methods Accepted</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <Textarea
-                      value={profile.payment_methods?.join("\n") || ""}
-                      onChange={(e) => setProfile({
-                        ...profile,
-                        payment_methods: e.target.value.split("\n").filter(s => s.trim())
-                      })}
-                      rows={4}
-                      placeholder="Cash&#10;Credit Cards&#10;PayPal&#10;Invoices&#10;Insurance&#10;Google/Apple Pay"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">One payment method per line</p>
+                    <div className="flex items-center justify-between mb-4">
+                      <Label htmlFor="payment_methods" className="text-sm font-medium">
+                        Payment Methods Accepted
+                      </Label>
+                      <Button
+                        onClick={() => {
+                          const newMethod = prompt("Enter new payment method:");
+                          if (newMethod?.trim()) {
+                            setProfile({
+                              ...profile,
+                              payment_methods: [...(profile.payment_methods || []), newMethod.trim()]
+                            });
+                          }
+                        }}
+                        variant="outline"
+                        size="sm"
+                      >
+                        + Add
+                      </Button>
+                    </div>
+                    <div className="space-y-2">
+                      {PAYMENT_METHODS.map((method) => (
+                        <div key={method} className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            id={`payment-${method}`}
+                            checked={(profile.payment_methods || []).includes(method)}
+                            onChange={(e) => {
+                              const currentMethods = profile.payment_methods || [];
+                              const newMethods = e.target.checked
+                                ? [...currentMethods, method]
+                                : currentMethods.filter(m => m !== method);
+                              setProfile({ ...profile, payment_methods: newMethods });
+                            }}
+                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                          />
+                          <label htmlFor={`payment-${method}`} className="text-sm text-gray-700">
+                            {method}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
                   </CardContent>
                 </Card>
               </div>
@@ -1023,24 +1067,39 @@ export default function Dashboard() {
                   </CardContent>
                 </Card>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Core Services Overview</CardTitle>
-                    <CardDescription>Quick list of your main services</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Textarea
-                      value={profile.core_services?.join("\n") || ""}
-                      onChange={(e) => setProfile({
-                        ...profile,
-                        core_services: e.target.value.split("\n").filter(s => s.trim())
-                      })}
-                      rows={6}
-                      placeholder="Service 1&#10;Service 2&#10;Service 3"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">One service per line</p>
-                  </CardContent>
-                </Card>
+                {/* Core Services Overview */}
+                <div>
+                  <Label htmlFor="core_services" className="text-sm font-medium">
+                    Core Services Overview
+                  </Label>
+                  <Textarea
+                    id="core_services"
+                    value={Array.isArray(profile.core_services) ? profile.core_services.join("\n") : ""}
+                    onChange={(e) => setProfile({
+                      ...profile,
+                      core_services: e.target.value.split("\n")
+                    })}
+                    rows={6}
+                    placeholder="List your main services (one per line)"
+                    onKeyDown={(e) => {
+                      // Allow Shift+Enter for new lines
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        const textarea = e.currentTarget;
+                        const start = textarea.selectionStart;
+                        const end = textarea.selectionEnd;
+                        const value = textarea.value;
+                        const newValue = value.substring(0, start) + "\n" + value.substring(end);
+                        setProfile({ ...profile, core_services: newValue });
+                        // Set cursor position after the newline
+                        setTimeout(() => {
+                          textarea.selectionStart = textarea.selectionEnd = start + 1;
+                        }, 0);
+                      }
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">One service per line</p>
+                </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-4">
