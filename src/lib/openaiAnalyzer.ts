@@ -219,35 +219,58 @@ CONTENT: ${page.content.slice(0, 800)}
 
 ${pagesText}
 
-Return JSON with: company_name, tagline, legal_name, business_type, industry, business_category, short_description, long_description, core_services (array), business_email, business_phone, website_url, hours_operation, social_links (object with facebook, instagram, twitter, linkedin)`;
-
-    const completion = await this.openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        {
-          role: "system",
-          content: "Extract Company and Contact info. Respond with valid JSON. Use null for missing fields."
-        },
-        {
-          role: "user",
-          content: quickPrompt
-        }
-      ],
-      temperature: 0.5,
-      response_format: { type: "json_object" }
-    });
-
-    const responseText = completion.choices[0].message.content;
-
-    if (!responseText) {
-      throw new Error("No response from OpenAI");
-    }
+Return JSON with: company_name, tagline, legal_name, business_type, industry, business_category, secondary_categories (array), short_description, long_description, about_us, process_explanation, years_experience, projects_completed, satisfaction_guarantee, awards_partnerships (array), core_services (array), business_email, business_phone, website_url, hours_operation, service_areas (array), payment_methods (array), social_links (object with facebook, instagram, twitter, linkedin, tiktok, pinterest)`;
 
     try {
-      return JSON.parse(responseText);
-    } catch (error) {
-      console.error("Failed to parse quick OpenAI response:", responseText);
-      throw new Error("Failed to extract basic brand data");
+      const completion = await this.openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: "Extract Company and Contact info. Respond with valid JSON. Use null for missing fields."
+          },
+          {
+            role: "user",
+            content: quickPrompt
+          }
+        ],
+        temperature: 0.5,
+        response_format: { type: "json_object" }
+      });
+
+      const responseText = completion.choices[0].message.content;
+
+      if (!responseText) {
+        throw new Error("No response from OpenAI");
+      }
+
+      console.log("OpenAI raw response:", responseText.substring(0, 500));
+
+      const parsed = JSON.parse(responseText);
+      
+      // Ensure required fields exist with fallbacks
+      const result_data: Partial<BrandDNA> = {
+        company_name: parsed.company_name || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        industry: parsed.industry || "Unknown",
+        core_services: Array.isArray(parsed.core_services) ? parsed.core_services : [],
+        ...parsed
+      };
+
+      console.log("OpenAI parsed result:", result_data);
+      return result_data;
+
+    } catch (error: any) {
+      console.error("Failed to parse quick OpenAI response:", error.message);
+      
+      // Return minimal valid data if parsing fails
+      return {
+        company_name: pages[0]?.title || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        short_description: pages[0]?.metaDescription || "",
+        core_services: [],
+        industry: "Unknown"
+      };
     }
   }
 }

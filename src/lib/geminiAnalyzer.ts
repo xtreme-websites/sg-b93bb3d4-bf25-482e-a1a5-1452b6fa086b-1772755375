@@ -213,34 +213,69 @@ ${pagesText}
   "business_type": "LLC, Corporation, etc.",
   "industry": "Primary industry",
   "business_category": "Main business category",
+  "secondary_categories": ["category1", "category2"],
   "short_description": "1-2 sentence elevator pitch",
   "long_description": "2-3 paragraph description",
+  "about_us": "About us section",
+  "process_explanation": "How they work",
+  "years_experience": 10,
+  "projects_completed": 100,
+  "satisfaction_guarantee": "Their guarantee",
+  "awards_partnerships": ["Award 1", "Partnership 2"],
   "core_services": ["Service 1", "Service 2", "Service 3"],
   "business_email": "contact email",
   "business_phone": "phone number",
   "website_url": "${pages[0]?.url || ''}",
   "hours_operation": "business hours if found",
+  "service_areas": ["City 1", "City 2"],
+  "payment_methods": ["Cash", "Credit Card"],
   "social_links": {
     "facebook": "url or null",
     "instagram": "url or null",
     "twitter": "url or null",
-    "linkedin": "url or null"
+    "linkedin": "url or null",
+    "tiktok": null,
+    "pinterest": null
   }
 }`;
 
-    const result = await this.model.generateContent(quickPrompt);
-    const responseText = result.response.text();
-
     try {
+      const result = await this.model.generateContent(quickPrompt);
+      const responseText = result.response.text();
+
+      console.log("Gemini raw response:", responseText.substring(0, 500));
+
+      // Clean up response - remove markdown code blocks
       const cleanedText = responseText
         .replace(/```json\n?/g, "")
         .replace(/```\n?/g, "")
         .trim();
 
-      return JSON.parse(cleanedText);
-    } catch (error) {
-      console.error("Failed to parse quick Gemini response:", responseText);
-      throw new Error("Failed to extract basic brand data");
+      const parsed = JSON.parse(cleanedText);
+      
+      // Ensure required fields exist with fallbacks
+      const result_data: Partial<BrandDNA> = {
+        company_name: parsed.company_name || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        industry: parsed.industry || "Unknown",
+        core_services: Array.isArray(parsed.core_services) ? parsed.core_services : [],
+        ...parsed
+      };
+
+      console.log("Gemini parsed result:", result_data);
+      return result_data;
+
+    } catch (error: any) {
+      console.error("Failed to parse quick Gemini response:", error.message);
+      
+      // Return minimal valid data if parsing fails
+      return {
+        company_name: pages[0]?.title || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        short_description: pages[0]?.metaDescription || "",
+        core_services: [],
+        industry: "Unknown"
+      };
     }
   }
 }
