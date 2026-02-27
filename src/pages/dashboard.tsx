@@ -347,6 +347,161 @@ export default function Dashboard() {
                     </div>
                   </CardContent>
                 </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Basic Information</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="company_name">Company Name *</Label>
+                      <Input
+                        id="company_name"
+                        value={profile.company_name || ""}
+                        onChange={(e) => setProfile({ ...profile, company_name: e.target.value })}
+                        placeholder="Your Company Name"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="tagline">Tagline / Value Proposition</Label>
+                      <Input
+                        id="tagline"
+                        value={profile.tagline || ""}
+                        onChange={(e) => setProfile({ ...profile, tagline: e.target.value })}
+                        placeholder="Your main tagline or value proposition"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="legal_name">Legal Business Name</Label>
+                      <Input
+                        id="legal_name"
+                        value={profile.legal_name || ""}
+                        onChange={(e) => setProfile({ ...profile, legal_name: e.target.value })}
+                        placeholder="Legal name if different from company name"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="business_type">Business Type</Label>
+                      <Input
+                        id="business_type"
+                        value={profile.business_type || ""}
+                        onChange={(e) => setProfile({ ...profile, business_type: e.target.value })}
+                        placeholder="LLC, Corporation, Sole Proprietorship, etc."
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Company Description</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="short_description">Short Description (1-2 sentences)</Label>
+                      <Textarea
+                        id="short_description"
+                        value={profile.short_description || ""}
+                        onChange={(e) => setProfile({ ...profile, short_description: e.target.value })}
+                        rows={2}
+                        placeholder="Brief elevator pitch about your company"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="long_description">Long Description (2-3 paragraphs)</Label>
+                      <Textarea
+                        id="long_description"
+                        value={profile.long_description || ""}
+                        onChange={(e) => setProfile({ ...profile, long_description: e.target.value })}
+                        rows={5}
+                        placeholder="Detailed description of your company, what you do, and who you serve"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="about_us">About Us Story</Label>
+                      <Textarea
+                        id="about_us"
+                        value={profile.about_us || ""}
+                        onChange={(e) => setProfile({ ...profile, about_us: e.target.value })}
+                        rows={6}
+                        placeholder="Your company's story, mission, and values"
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Process & Experience</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="process_explanation">How You Work With Clients</Label>
+                      <Textarea
+                        id="process_explanation"
+                        value={profile.process_explanation || ""}
+                        onChange={(e) => setProfile({ ...profile, process_explanation: e.target.value })}
+                        rows={5}
+                        placeholder="Step-by-step explanation of your process"
+                      />
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="years_experience">Years of Experience</Label>
+                        <Input
+                          id="years_experience"
+                          type="number"
+                          value={profile.years_experience || ""}
+                          onChange={(e) => setProfile({ ...profile, years_experience: parseInt(e.target.value) || undefined })}
+                          placeholder="10"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="projects_completed">Projects Completed</Label>
+                        <Input
+                          id="projects_completed"
+                          type="number"
+                          value={profile.projects_completed || ""}
+                          onChange={(e) => setProfile({ ...profile, projects_completed: parseInt(e.target.value) || undefined })}
+                          placeholder="500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="satisfaction_guarantee">Satisfaction Guarantee</Label>
+                      <Textarea
+                        id="satisfaction_guarantee"
+                        value={profile.satisfaction_guarantee || ""}
+                        onChange={(e) => setProfile({ ...profile, satisfaction_guarantee: e.target.value })}
+                        rows={3}
+                        placeholder="Your guarantee or promise to clients"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="awards_partnerships">Awards & Partnerships</Label>
+                      <Textarea
+                        id="awards_partnerships"
+                        value={profile.awards_partnerships?.join("\n") || ""}
+                        onChange={(e) => setProfile({
+                          ...profile,
+                          awards_partnerships: e.target.value.split("\n").filter(s => s.trim())
+                        })}
+                        rows={4}
+                        placeholder="Award 1&#10;Partnership 2&#10;Certification 3"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">One award/partnership per line</p>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
             )}
 
