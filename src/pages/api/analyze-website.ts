@@ -109,38 +109,47 @@ export default async function handler(
     }
 
     console.log("Step 3: Saving to database...");
-    console.log("Analysis data to save:", JSON.stringify(analysis, null, 2));
+    
+    // Ensure arrays are arrays
+    const ensureArray = (arr: any) => Array.isArray(arr) ? arr : [];
+    const ensureString = (str: any) => typeof str === 'string' ? str : "";
+    const ensureNumber = (num: any) => typeof num === 'number' ? num : null;
+
+    const dbPayload = {
+        user_email: "test@example.com", // This should eventually come from auth session
+        website_url: website_url,
+        company_name: ensureString(analysis.company_name) || "Unknown",
+        tagline: ensureString(analysis.tagline),
+        short_description: ensureString(analysis.short_description),
+        long_description: ensureString(analysis.long_description),
+        about_us_text: ensureString(analysis.about_us), // Map analysis.about_us -> about_us_text
+        process_description: ensureString(analysis.process_explanation), // Map analysis.process_explanation -> process_description
+        years_experience: ensureNumber(analysis.years_experience),
+        projects_completed: ensureNumber(analysis.projects_completed),
+        legal_business_name: ensureString(analysis.legal_name), // Map analysis.legal_name -> legal_business_name
+        business_type: ensureString(analysis.business_type),
+        satisfaction_guarantee_text: ensureString(analysis.satisfaction_guarantee), // Map -> satisfaction_guarantee_text
+        awards_partnerships: ensureArray(analysis.awards_partnerships),
+        business_email: ensureString(analysis.business_email),
+        business_phone: ensureString(analysis.business_phone),
+        business_category: ensureString(analysis.business_category),
+        business_secondary_categories: ensureArray(analysis.secondary_categories), // Map -> business_secondary_categories
+        hours_of_operation: ensureString(analysis.hours_operation), // Map -> hours_of_operation
+        service_areas: ensureArray(analysis.service_areas),
+        social_profiles: analysis.social_links || {}, // Map -> social_profiles (JSONB)
+        payment_methods: ensureArray(analysis.payment_methods),
+        core_services: ensureArray(analysis.core_services),
+        industry: ensureString(analysis.industry),
+        status: "draft",
+        raw_analysis_data: analysis as any
+    };
+
+    console.log("Mapped payload for DB:", JSON.stringify(dbPayload, null, 2));
+
     // 3. Save to database (brand_profiles table) with Company + Contact Info
     const { data: analysisData, error: dbError } = await supabase
       .from("brand_profiles")
-      .insert({
-        user_email: "test@example.com",
-        website_url: website_url,
-        company_name: analysis.company_name || "Unknown",
-        tagline: analysis.tagline,
-        short_description: analysis.short_description,
-        long_description: analysis.long_description,
-        about_us_text: analysis.about_us,
-        process_description: analysis.process_explanation,
-        years_experience: analysis.years_experience,
-        projects_completed: analysis.projects_completed,
-        legal_business_name: analysis.legal_name,
-        business_type: analysis.business_type,
-        satisfaction_guarantee_text: analysis.satisfaction_guarantee,
-        awards_partnerships: analysis.awards_partnerships || [],
-        business_email: analysis.business_email,
-        business_phone: analysis.business_phone,
-        business_category: analysis.business_category,
-        business_secondary_categories: analysis.secondary_categories || [],
-        hours_of_operation: analysis.hours_operation,
-        service_areas: analysis.service_areas || [],
-        social_profiles: analysis.social_links,
-        payment_methods: analysis.payment_methods || [],
-        core_services: analysis.core_services || [],
-        industry: analysis.industry,
-        status: "draft",
-        raw_analysis_data: analysis as any
-      })
+      .insert(dbPayload)
       .select()
       .single();
 

@@ -112,16 +112,47 @@ export default function Dashboard() {
 
     if (data) {
       setProfile({
-        ...data,
-        about_us: data.about_us_text,
-        process_explanation: data.process_description,
-        legal_name: data.legal_business_name,
-        business_category: data.business_category,
-        hours_operation: data.hours_of_operation,
-        social_links: data.social_profiles as any,
-        satisfaction_guarantee: data.satisfaction_guarantee_text,
-        industry: data.industry,
-        color_palette: data.brand_colors
+        id: data.id,
+        company_name: data.company_name || "",
+        tagline: data.tagline || "",
+        website_url: data.website_url || "",
+        
+        // Company Info
+        short_description: data.short_description || "",
+        long_description: data.long_description || "",
+        about_us: data.about_us_text || "",
+        process_explanation: data.process_description || "",
+        years_experience: data.years_experience || undefined,
+        projects_completed: data.projects_completed || undefined,
+        legal_name: data.legal_business_name || "",
+        business_type: data.business_type || "",
+        satisfaction_guarantee: data.satisfaction_guarantee_text || "",
+        awards_partnerships: (data.awards_partnerships as string[]) || [],
+        
+        // Contact Info
+        business_email: data.business_email || "",
+        business_phone: data.business_phone || "",
+        business_category: data.business_category || "",
+        secondary_categories: (data.business_secondary_categories as string[]) || [],
+        hours_operation: data.hours_of_operation || "",
+        service_areas: (data.service_areas as string[]) || [],
+        social_links: (data.social_profiles as any) || {},
+        payment_methods: (data.payment_methods as string[]) || [],
+        
+        // Services
+        core_services: (data.core_services as string[]) || [],
+        services_detailed: (data.services_detailed as any[]) || [],
+        
+        // Audience
+        target_audience: data.target_audience || "",
+        tone_of_voice: data.tone_of_voice || "",
+        key_differentiators: (data.key_differentiators as string[]) || [],
+        audience_questions: (data.audience_questions as any[]) || [],
+        
+        industry: data.industry || "",
+        color_palette: (data.brand_colors as string[]) || [],
+        
+        raw_analysis_data: data.raw_analysis_data
       });
     }
   };
