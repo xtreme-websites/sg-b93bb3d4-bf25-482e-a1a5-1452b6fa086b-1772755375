@@ -7,20 +7,75 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Check, ExternalLink, Copy, Save } from "lucide-react";
+import { Loader2, Check, ExternalLink, Copy, Save, Building2, Phone, Briefcase, Users, ChevronRight } from "lucide-react";
 import { brandAnalysisService } from "@/services/brandAnalysisService";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
-interface BrandDNA {
+interface BrandProfile {
+  id: string;
   company_name: string;
   tagline?: string;
-  core_services: string[];
-  target_audience: string;
-  tone_of_voice: string;
-  key_differentiators: string[];
-  color_palette?: string[];
-  industry?: string;
+  website_url: string;
+  
+  // Company Info
+  short_description?: string;
+  long_description?: string;
+  about_us?: string;
+  process_explanation?: string;
+  years_experience?: number;
+  projects_completed?: number;
+  legal_name?: string;
+  business_type?: string;
+  satisfaction_guarantee?: string;
+  awards_partnerships?: string[];
+  
+  // Contact Info
+  business_email?: string;
+  business_phone?: string;
+  business_category?: string;
+  secondary_categories?: string[];
+  hours_operation?: string;
+  service_areas?: string[];
+  social_links?: {
+    facebook?: string;
+    instagram?: string;
+    twitter?: string;
+    tiktok?: string;
+    linkedin?: string;
+    pinterest?: string;
+  };
+  payment_methods?: string[];
+  
+  // Services
+  core_services?: string[];
+  services_detailed?: Array<{
+    name: string;
+    target_demographic?: string;
+    client_problems?: string;
+    solution?: string;
+    key_point?: string;
+    process?: string;
+    faqs?: Array<{ question: string; answer: string }>;
+  }>;
+  
+  // Audience
+  target_audience?: string;
+  tone_of_voice?: string;
+  key_differentiators?: string[];
+  audience_questions?: Array<{ question: string; answer: string }>;
+  
+  raw_analysis_data?: any;
 }
+
+type Section = "company" | "contact" | "services" | "audience";
+
+const sections = [
+  { id: "company" as Section, label: "Company Info", icon: Building2 },
+  { id: "contact" as Section, label: "Contact Info", icon: Phone },
+  { id: "services" as Section, label: "Services Info", icon: Briefcase },
+  { id: "audience" as Section, label: "Audience Info", icon: Users }
+];
 
 export default function Dashboard() {
   const router = useRouter();
@@ -29,7 +84,8 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [brandDNA, setBrandDNA] = useState<BrandDNA | null>(null);
+  const [activeSection, setActiveSection] = useState<Section>("company");
+  const [profile, setProfile] = useState<BrandProfile | null>(null);
   const [shareToken, setShareToken] = useState<string>("");
 
   useEffect(() => {
@@ -40,25 +96,9 @@ export default function Dashboard() {
 
   const loadProfile = async (id: string) => {
     try {
-      const profile = await brandAnalysisService.getProfile(id);
-      // Map database columns back to BrandDNA interface if raw_analysis_data is missing properties
-      // or prioritize raw_analysis_data if available
-      const rawData = profile.raw_analysis_data as unknown as BrandDNA;
+      const data = await brandAnalysisService.getProfile(id);
+      setProfile(data as unknown as BrandProfile);
       
-      const mergedData: BrandDNA = {
-        company_name: profile.company_name || rawData?.company_name || "",
-        tagline: profile.tagline || rawData?.tagline,
-        core_services: profile.core_services || rawData?.core_services || [],
-        target_audience: profile.target_audience || rawData?.target_audience || "",
-        tone_of_voice: profile.tone_of_voice || rawData?.tone_of_voice || "",
-        key_differentiators: profile.key_differentiators || rawData?.key_differentiators || [],
-        color_palette: profile.brand_colors || rawData?.color_palette || [],
-        industry: profile.industry || rawData?.industry
-      };
-
-      setBrandDNA(mergedData);
-      
-      // Generate share token if not exists
       const token = await brandAnalysisService.generateShareToken(id);
       setShareToken(token.token);
     } catch (error) {
@@ -73,11 +113,11 @@ export default function Dashboard() {
   };
 
   const handleSave = async () => {
-    if (!profileId || !brandDNA) return;
+    if (!profileId || !profile) return;
 
     setSaving(true);
     try {
-      await brandAnalysisService.updateProfile(profileId as string, brandDNA);
+      await brandAnalysisService.updateProfile(profileId as string, profile);
       toast({
         title: "Saved!",
         description: "Your brand DNA has been updated"
@@ -111,17 +151,38 @@ export default function Dashboard() {
     });
   };
 
+  const calculateProgress = (section: Section): number => {
+    if (!profile) return 0;
+    
+    const fields: Record<Section, string[]> = {
+      company: ["company_name", "short_description", "long_description", "about_us", "process_explanation", "years_experience", "legal_name", "business_type"],
+      contact: ["business_email", "business_phone", "website_url", "business_category", "hours_operation"],
+      services: ["core_services", "services_detailed"],
+      audience: ["target_audience", "tone_of_voice", "key_differentiators", "audience_questions"]
+    };
+    
+    const sectionFields = fields[section];
+    const completed = sectionFields.filter(field => {
+      const value = profile[field as keyof BrandProfile];
+      if (Array.isArray(value)) return value.length > 0;
+      if (typeof value === "object") return value !== null && Object.keys(value).length > 0;
+      return !!value;
+    }).length;
+    
+    return Math.round((completed / sectionFields.length) * 100);
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  if (!brandDNA) {
+  if (!profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <p className="text-muted-foreground">Brand profile not found</p>
       </div>
     );
@@ -130,27 +191,78 @@ export default function Dashboard() {
   return (
     <>
       <SEO
-        title={`${brandDNA.company_name} - Brand DNA Dashboard`}
+        title={`${profile.company_name} - Brand DNA Dashboard`}
         description="Review and edit your brand identity profile"
       />
       
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 py-12 px-4">
-        <div className="max-w-5xl mx-auto space-y-6">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-4xl font-bold tracking-tight">{brandDNA.company_name}</h1>
-              <p className="text-muted-foreground mt-2">Review and refine your brand identity</p>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={copyShareLink} variant="outline" size="sm">
-                <Copy className="h-4 w-4 mr-2" />
-                Share Link
-              </Button>
-              <Button onClick={copyContextLink} variant="outline" size="sm">
-                <ExternalLink className="h-4 w-4 mr-2" />
-                AI Context
-              </Button>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex">
+        {/* Left Sidebar Navigation */}
+        <aside className="w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-6 space-y-2">
+          <div className="mb-8">
+            <h2 className="text-2xl font-bold tracking-tight">{profile.company_name}</h2>
+            <p className="text-sm text-muted-foreground mt-1">Brand DNA Profile</p>
+          </div>
+
+          {sections.map((section) => {
+            const progress = calculateProgress(section.id);
+            const isActive = activeSection === section.id;
+            const Icon = section.icon;
+
+            return (
+              <button
+                key={section.id}
+                onClick={() => setActiveSection(section.id)}
+                className={cn(
+                  "w-full flex items-center justify-between p-4 rounded-lg transition-all text-left",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-md"
+                    : "bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <Icon className={cn("h-5 w-5", isActive ? "text-primary-foreground" : "text-muted-foreground")} />
+                  <div>
+                    <p className={cn("font-medium", isActive ? "text-primary-foreground" : "text-foreground")}>
+                      {section.label}
+                    </p>
+                    <p className={cn("text-xs", isActive ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                      {progress}% complete
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-12 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div
+                      className={cn(
+                        "h-full transition-all",
+                        isActive ? "bg-primary-foreground" : "bg-primary"
+                      )}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <ChevronRight className={cn("h-4 w-4", isActive ? "text-primary-foreground" : "text-muted-foreground")} />
+                </div>
+              </button>
+            );
+          })}
+
+          <div className="pt-6 mt-6 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <Button onClick={copyShareLink} variant="outline" size="sm" className="w-full justify-start">
+              <Copy className="h-4 w-4 mr-2" />
+              Copy Share Link
+            </Button>
+            <Button onClick={copyContextLink} variant="outline" size="sm" className="w-full justify-start">
+              <ExternalLink className="h-4 w-4 mr-2" />
+              Copy AI Context URL
+            </Button>
+          </div>
+        </aside>
+
+        {/* Main Content Area */}
+        <main className="flex-1 p-8 overflow-y-auto">
+          <div className="max-w-4xl mx-auto space-y-6">
+            {/* Header Actions */}
+            <div className="flex justify-end gap-2">
               <Button onClick={handleSave} disabled={saving}>
                 {saving ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -160,168 +272,723 @@ export default function Dashboard() {
                 Save Changes
               </Button>
             </div>
-          </div>
 
-          {/* Core Identity */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Core Identity</CardTitle>
-              <CardDescription>The foundation of your brand</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="company_name">Company Name</Label>
-                <Input
-                  id="company_name"
-                  value={brandDNA.company_name}
-                  onChange={(e) => setBrandDNA({ ...brandDNA, company_name: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="tagline">Tagline / Value Proposition</Label>
-                <Input
-                  id="tagline"
-                  value={brandDNA.tagline || ""}
-                  onChange={(e) => setBrandDNA({ ...brandDNA, tagline: e.target.value })}
-                  placeholder="Your main value proposition"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="industry">Industry</Label>
-                <Input
-                  id="industry"
-                  value={brandDNA.industry || ""}
-                  onChange={(e) => setBrandDNA({ ...brandDNA, industry: e.target.value })}
-                  placeholder="e.g., Digital Marketing, SaaS, E-commerce"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Services */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Core Services</CardTitle>
-              <CardDescription>What you offer to clients</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                value={brandDNA.core_services.join("\n")}
-                onChange={(e) => setBrandDNA({
-                  ...brandDNA,
-                  core_services: e.target.value.split("\n").filter(s => s.trim())
-                })}
-                rows={6}
-                placeholder="One service per line"
-              />
-            </CardContent>
-          </Card>
-
-          {/* Audience & Voice */}
-          <div className="grid md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Target Audience</CardTitle>
-                <CardDescription>Who you serve</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Textarea
-                  value={brandDNA.target_audience}
-                  onChange={(e) => setBrandDNA({ ...brandDNA, target_audience: e.target.value })}
-                  rows={4}
-                  placeholder="Describe your ideal customer"
-                />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Tone of Voice</CardTitle>
-                <CardDescription>How you communicate</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Input
-                  value={brandDNA.tone_of_voice}
-                  onChange={(e) => setBrandDNA({ ...brandDNA, tone_of_voice: e.target.value })}
-                  placeholder="e.g., Professional, Friendly, Technical"
-                />
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {["Professional", "Casual", "Technical", "Friendly", "Authoritative", "Playful"].map((tone) => (
-                    <Badge
-                      key={tone}
-                      variant={brandDNA.tone_of_voice.toLowerCase().includes(tone.toLowerCase()) ? "default" : "outline"}
-                      className="cursor-pointer"
-                      onClick={() => setBrandDNA({ ...brandDNA, tone_of_voice: tone })}
-                    >
-                      {tone}
-                    </Badge>
-                  ))}
+            {/* Company Info Section */}
+            {activeSection === "company" && (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight">Company Information</h1>
+                  <p className="text-muted-foreground mt-2">Core details about your business</p>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
 
-          {/* Differentiators */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Key Differentiators</CardTitle>
-              <CardDescription>What makes you unique</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                value={brandDNA.key_differentiators.join("\n")}
-                onChange={(e) => setBrandDNA({
-                  ...brandDNA,
-                  key_differentiators: e.target.value.split("\n").filter(s => s.trim())
-                })}
-                rows={5}
-                placeholder="One differentiator per line"
-              />
-            </CardContent>
-          </Card>
-
-          {/* Color Palette */}
-          {brandDNA.color_palette && brandDNA.color_palette.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Brand Colors</CardTitle>
-                <CardDescription>Detected color palette</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex gap-4">
-                  {brandDNA.color_palette.map((color, idx) => (
-                    <div key={idx} className="text-center">
-                      <div
-                        className="w-16 h-16 rounded-lg border-2 border-slate-200 dark:border-slate-700"
-                        style={{ backgroundColor: color }}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Basic Information</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="company_name">Company Name *</Label>
+                      <Input
+                        id="company_name"
+                        value={profile.company_name}
+                        onChange={(e) => setProfile({ ...profile, company_name: e.target.value })}
                       />
-                      <p className="text-xs mt-2 font-mono">{color}</p>
                     </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
-          {/* Action Bar */}
-          <div className="flex justify-end gap-2 pt-4">
-            <Button onClick={handleSave} size="lg" disabled={saving}>
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <Check className="h-4 w-4 mr-2" />
-                  Save & Approve
-                </>
-              )}
-            </Button>
+                    <div>
+                      <Label htmlFor="legal_name">Legal Business Name</Label>
+                      <Input
+                        id="legal_name"
+                        value={profile.legal_name || ""}
+                        onChange={(e) => setProfile({ ...profile, legal_name: e.target.value })}
+                        placeholder="Can be the same or different from commonly used name"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="business_type">Business Type</Label>
+                      <Input
+                        id="business_type"
+                        value={profile.business_type || ""}
+                        onChange={(e) => setProfile({ ...profile, business_type: e.target.value })}
+                        placeholder="LLC, Corporation, Sole Proprietorship, etc."
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Business Descriptions</CardTitle>
+                    <CardDescription>Tell us about your business in different formats</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="short_description">Short Business Description</Label>
+                      <Textarea
+                        id="short_description"
+                        value={profile.short_description || ""}
+                        onChange={(e) => setProfile({ ...profile, short_description: e.target.value })}
+                        rows={2}
+                        placeholder="1-2 sentence elevator pitch"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="long_description">Long Business Description</Label>
+                      <Textarea
+                        id="long_description"
+                        value={profile.long_description || ""}
+                        onChange={(e) => setProfile({ ...profile, long_description: e.target.value })}
+                        rows={4}
+                        placeholder="2-3 paragraph detailed description"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="about_us">About Us Text</Label>
+                      <Textarea
+                        id="about_us"
+                        value={profile.about_us || ""}
+                        onChange={(e) => setProfile({ ...profile, about_us: e.target.value })}
+                        rows={5}
+                        placeholder="Your complete story - who you are, what you do, why you do it"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="process_explanation">Explain Your Process</Label>
+                      <Textarea
+                        id="process_explanation"
+                        value={profile.process_explanation || ""}
+                        onChange={(e) => setProfile({ ...profile, process_explanation: e.target.value })}
+                        rows={4}
+                        placeholder="Step-by-step explanation of how you work with clients"
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Experience & Credibility</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="years_experience">Years of Experience</Label>
+                        <Input
+                          id="years_experience"
+                          type="number"
+                          value={profile.years_experience || ""}
+                          onChange={(e) => setProfile({ ...profile, years_experience: parseInt(e.target.value) || undefined })}
+                          placeholder="e.g., 10"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="projects_completed">Number of Projects Completed</Label>
+                        <Input
+                          id="projects_completed"
+                          type="number"
+                          value={profile.projects_completed || ""}
+                          onChange={(e) => setProfile({ ...profile, projects_completed: parseInt(e.target.value) || undefined })}
+                          placeholder="e.g., 500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="satisfaction_guarantee">Satisfaction Guarantee Text</Label>
+                      <Textarea
+                        id="satisfaction_guarantee"
+                        value={profile.satisfaction_guarantee || ""}
+                        onChange={(e) => setProfile({ ...profile, satisfaction_guarantee: e.target.value })}
+                        rows={3}
+                        placeholder="Your guarantee or promise to clients"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="awards_partnerships">Awards/Partnerships</Label>
+                      <Textarea
+                        id="awards_partnerships"
+                        value={profile.awards_partnerships?.join("\n") || ""}
+                        onChange={(e) => setProfile({
+                          ...profile,
+                          awards_partnerships: e.target.value.split("\n").filter(s => s.trim())
+                        })}
+                        rows={3}
+                        placeholder="One award or partnership per line"
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Contact Info Section */}
+            {activeSection === "contact" && (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight">Contact Information</h1>
+                  <p className="text-muted-foreground mt-2">How customers can reach you</p>
+                </div>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Primary Contact Details</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="business_email">Business Email *</Label>
+                      <Input
+                        id="business_email"
+                        type="email"
+                        value={profile.business_email || ""}
+                        onChange={(e) => setProfile({ ...profile, business_email: e.target.value })}
+                        placeholder="contact@company.com"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="business_phone">Business Phone *</Label>
+                      <Input
+                        id="business_phone"
+                        type="tel"
+                        value={profile.business_phone || ""}
+                        onChange={(e) => setProfile({ ...profile, business_phone: e.target.value })}
+                        placeholder="(555) 123-4567"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="website_url">Website URL</Label>
+                      <Input
+                        id="website_url"
+                        type="url"
+                        value={profile.website_url || ""}
+                        onChange={(e) => setProfile({ ...profile, website_url: e.target.value })}
+                        placeholder="https://yourwebsite.com"
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Business Categories</CardTitle>
+                    <CardDescription>Help customers find you</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="business_category">Primary Business Category</Label>
+                      <Input
+                        id="business_category"
+                        value={profile.business_category || ""}
+                        onChange={(e) => setProfile({ ...profile, business_category: e.target.value })}
+                        placeholder="e.g., lawyer, plumber, consultant"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="secondary_categories">Secondary Categories (up to 5)</Label>
+                      <Textarea
+                        id="secondary_categories"
+                        value={profile.secondary_categories?.join("\n") || ""}
+                        onChange={(e) => setProfile({
+                          ...profile,
+                          secondary_categories: e.target.value.split("\n").filter(s => s.trim()).slice(0, 5)
+                        })}
+                        rows={3}
+                        placeholder="family law&#10;corporate law&#10;divorce attorney"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">One category per line (max 5)</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Hours & Service Areas</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="hours_operation">Hours of Operation</Label>
+                      <Textarea
+                        id="hours_operation"
+                        value={profile.hours_operation || ""}
+                        onChange={(e) => setProfile({ ...profile, hours_operation: e.target.value })}
+                        rows={3}
+                        placeholder="Monday: 9am to 5pm | Tuesday: 10am to 7pm | Wednesday: 9am to 6pm..."
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="service_areas">Service Areas</Label>
+                      <Textarea
+                        id="service_areas"
+                        value={profile.service_areas?.join("\n") || ""}
+                        onChange={(e) => setProfile({
+                          ...profile,
+                          service_areas: e.target.value.split("\n").filter(s => s.trim())
+                        })}
+                        rows={3}
+                        placeholder="New York City&#10;Brooklyn&#10;Queens&#10;Manhattan"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">One location per line</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Social Media Links</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="facebook">Facebook URL</Label>
+                        <Input
+                          id="facebook"
+                          type="url"
+                          value={profile.social_links?.facebook || ""}
+                          onChange={(e) => setProfile({
+                            ...profile,
+                            social_links: { ...profile.social_links, facebook: e.target.value }
+                          })}
+                          placeholder="https://facebook.com/yourpage"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="instagram">Instagram URL</Label>
+                        <Input
+                          id="instagram"
+                          type="url"
+                          value={profile.social_links?.instagram || ""}
+                          onChange={(e) => setProfile({
+                            ...profile,
+                            social_links: { ...profile.social_links, instagram: e.target.value }
+                          })}
+                          placeholder="https://instagram.com/yourprofile"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="twitter">Twitter URL</Label>
+                        <Input
+                          id="twitter"
+                          type="url"
+                          value={profile.social_links?.twitter || ""}
+                          onChange={(e) => setProfile({
+                            ...profile,
+                            social_links: { ...profile.social_links, twitter: e.target.value }
+                          })}
+                          placeholder="https://twitter.com/yourhandle"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="linkedin">LinkedIn URL</Label>
+                        <Input
+                          id="linkedin"
+                          type="url"
+                          value={profile.social_links?.linkedin || ""}
+                          onChange={(e) => setProfile({
+                            ...profile,
+                            social_links: { ...profile.social_links, linkedin: e.target.value }
+                          })}
+                          placeholder="https://linkedin.com/company/yourcompany"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="tiktok">TikTok URL</Label>
+                        <Input
+                          id="tiktok"
+                          type="url"
+                          value={profile.social_links?.tiktok || ""}
+                          onChange={(e) => setProfile({
+                            ...profile,
+                            social_links: { ...profile.social_links, tiktok: e.target.value }
+                          })}
+                          placeholder="https://tiktok.com/@yourprofile"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="pinterest">Pinterest URL</Label>
+                        <Input
+                          id="pinterest"
+                          type="url"
+                          value={profile.social_links?.pinterest || ""}
+                          onChange={(e) => setProfile({
+                            ...profile,
+                            social_links: { ...profile.social_links, pinterest: e.target.value }
+                          })}
+                          placeholder="https://pinterest.com/yourprofile"
+                        />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Payment Methods Accepted</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Textarea
+                      value={profile.payment_methods?.join("\n") || ""}
+                      onChange={(e) => setProfile({
+                        ...profile,
+                        payment_methods: e.target.value.split("\n").filter(s => s.trim())
+                      })}
+                      rows={4}
+                      placeholder="Cash&#10;Credit Cards&#10;PayPal&#10;Invoices&#10;Insurance&#10;Google/Apple Pay"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">One payment method per line</p>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Services Info Section */}
+            {activeSection === "services" && (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight">Services Information</h1>
+                  <p className="text-muted-foreground mt-2">What you offer to clients</p>
+                </div>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Core Services Overview</CardTitle>
+                    <CardDescription>Quick list of your main services</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Textarea
+                      value={profile.core_services?.join("\n") || ""}
+                      onChange={(e) => setProfile({
+                        ...profile,
+                        core_services: e.target.value.split("\n").filter(s => s.trim())
+                      })}
+                      rows={6}
+                      placeholder="Service 1&#10;Service 2&#10;Service 3"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">One service per line</p>
+                  </CardContent>
+                </Card>
+
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-xl font-semibold">Detailed Service Breakdown</h2>
+                    <Button
+                      onClick={() => {
+                        const newService = {
+                          name: "",
+                          target_demographic: "",
+                          client_problems: "",
+                          solution: "",
+                          key_point: "",
+                          process: "",
+                          faqs: []
+                        };
+                        setProfile({
+                          ...profile,
+                          services_detailed: [...(profile.services_detailed || []), newService]
+                        });
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      + Add Service
+                    </Button>
+                  </div>
+
+                  {profile.services_detailed && profile.services_detailed.length > 0 ? (
+                    <div className="space-y-6">
+                      {profile.services_detailed.map((service, idx) => (
+                        <Card key={idx}>
+                          <CardHeader>
+                            <div className="flex items-center justify-between">
+                              <CardTitle className="text-lg">Service #{idx + 1}</CardTitle>
+                              <Button
+                                onClick={() => {
+                                  const updated = profile.services_detailed!.filter((_, i) => i !== idx);
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive"
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="space-y-4">
+                            <div>
+                              <Label>Service Name *</Label>
+                              <Input
+                                value={service.name}
+                                onChange={(e) => {
+                                  const updated = [...profile.services_detailed!];
+                                  updated[idx].name = e.target.value;
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                placeholder="e.g., Website Design, SEO Optimization"
+                              />
+                            </div>
+
+                            <div>
+                              <Label>Target Demographic</Label>
+                              <Input
+                                value={service.target_demographic || ""}
+                                onChange={(e) => {
+                                  const updated = [...profile.services_detailed!];
+                                  updated[idx].target_demographic = e.target.value;
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                placeholder="Who is this service for?"
+                              />
+                            </div>
+
+                            <div>
+                              <Label>Client Problems (Before Service)</Label>
+                              <Textarea
+                                value={service.client_problems || ""}
+                                onChange={(e) => {
+                                  const updated = [...profile.services_detailed!];
+                                  updated[idx].client_problems = e.target.value;
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                rows={2}
+                                placeholder="What problems do clients face before using this service?"
+                              />
+                            </div>
+
+                            <div>
+                              <Label>Solution (How Service Helps)</Label>
+                              <Textarea
+                                value={service.solution || ""}
+                                onChange={(e) => {
+                                  const updated = [...profile.services_detailed!];
+                                  updated[idx].solution = e.target.value;
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                rows={2}
+                                placeholder="How does this service solve those problems?"
+                              />
+                            </div>
+
+                            <div>
+                              <Label>Most Important Thing to Know</Label>
+                              <Input
+                                value={service.key_point || ""}
+                                onChange={(e) => {
+                                  const updated = [...profile.services_detailed!];
+                                  updated[idx].key_point = e.target.value;
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                placeholder="The #1 thing clients should know about this service"
+                              />
+                            </div>
+
+                            <div>
+                              <Label>Service Process (Step-by-Step)</Label>
+                              <Textarea
+                                value={service.process || ""}
+                                onChange={(e) => {
+                                  const updated = [...profile.services_detailed!];
+                                  updated[idx].process = e.target.value;
+                                  setProfile({ ...profile, services_detailed: updated });
+                                }}
+                                rows={3}
+                                placeholder="1. Discovery call&#10;2. Strategy development&#10;3. Implementation..."
+                              />
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    <Card>
+                      <CardContent className="py-12 text-center text-muted-foreground">
+                        <Briefcase className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                        <p>No detailed services added yet</p>
+                        <p className="text-sm">Click "+ Add Service" to create your first service breakdown</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Audience Info Section */}
+            {activeSection === "audience" && (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight">Audience Information</h1>
+                  <p className="text-muted-foreground mt-2">Understanding your customers</p>
+                </div>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Target Audience</CardTitle>
+                    <CardDescription>Who are your ideal customers?</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Textarea
+                      value={profile.target_audience || ""}
+                      onChange={(e) => setProfile({ ...profile, target_audience: e.target.value })}
+                      rows={5}
+                      placeholder="Describe your ideal customer - demographics, pain points, goals, behaviors..."
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Brand Voice & Positioning</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="tone_of_voice">Tone of Voice</Label>
+                      <Input
+                        id="tone_of_voice"
+                        value={profile.tone_of_voice || ""}
+                        onChange={(e) => setProfile({ ...profile, tone_of_voice: e.target.value })}
+                        placeholder="e.g., Professional, Friendly, Technical, Casual"
+                      />
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {["Professional", "Casual", "Technical", "Friendly", "Authoritative", "Playful", "Empathetic"].map((tone) => (
+                          <Badge
+                            key={tone}
+                            variant={profile.tone_of_voice?.toLowerCase().includes(tone.toLowerCase()) ? "default" : "outline"}
+                            className="cursor-pointer"
+                            onClick={() => setProfile({ ...profile, tone_of_voice: tone })}
+                          >
+                            {tone}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="key_differentiators">Key Differentiators</Label>
+                      <Textarea
+                        id="key_differentiators"
+                        value={profile.key_differentiators?.join("\n") || ""}
+                        onChange={(e) => setProfile({
+                          ...profile,
+                          key_differentiators: e.target.value.split("\n").filter(s => s.trim())
+                        })}
+                        rows={5}
+                        placeholder="What makes you unique?&#10;One differentiator per line..."
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle>Frequently Asked Questions</CardTitle>
+                        <CardDescription>Common questions from your audience</CardDescription>
+                      </div>
+                      <Button
+                        onClick={() => {
+                          const newFAQ = { question: "", answer: "" };
+                          setProfile({
+                            ...profile,
+                            audience_questions: [...(profile.audience_questions || []), newFAQ]
+                          });
+                        }}
+                        variant="outline"
+                        size="sm"
+                      >
+                        + Add FAQ
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {profile.audience_questions && profile.audience_questions.length > 0 ? (
+                      profile.audience_questions.map((faq, idx) => (
+                        <div key={idx} className="p-4 border rounded-lg space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 space-y-3">
+                              <div>
+                                <Label className="text-xs text-muted-foreground">Question</Label>
+                                <Input
+                                  value={faq.question}
+                                  onChange={(e) => {
+                                    const updated = [...profile.audience_questions!];
+                                    updated[idx].question = e.target.value;
+                                    setProfile({ ...profile, audience_questions: updated });
+                                  }}
+                                  placeholder="What makes you different?"
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs text-muted-foreground">Answer</Label>
+                                <Textarea
+                                  value={faq.answer}
+                                  onChange={(e) => {
+                                    const updated = [...profile.audience_questions!];
+                                    updated[idx].answer = e.target.value;
+                                    setProfile({ ...profile, audience_questions: updated });
+                                  }}
+                                  rows={2}
+                                  placeholder="Our unique approach..."
+                                />
+                              </div>
+                            </div>
+                            <Button
+                              onClick={() => {
+                                const updated = profile.audience_questions!.filter((_, i) => i !== idx);
+                                setProfile({ ...profile, audience_questions: updated });
+                              }}
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive"
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="py-12 text-center text-muted-foreground">
+                        <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                        <p>No FAQs added yet</p>
+                        <p className="text-sm">Click "+ Add FAQ" to create your first question & answer</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Bottom Save Button */}
+            <div className="flex justify-end pt-6">
+              <Button onClick={handleSave} size="lg" disabled={saving}>
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4 mr-2" />
+                    Save & Continue
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
-        </div>
+        </main>
       </div>
     </>
   );
