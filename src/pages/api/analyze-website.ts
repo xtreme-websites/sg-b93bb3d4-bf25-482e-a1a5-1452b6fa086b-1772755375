@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { WebsiteCrawler } from "@/lib/crawler";
+import { GeminiAnalyzer } from "@/lib/geminiAnalyzer";
 import { OpenAIAnalyzer } from "@/lib/openaiAnalyzer";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -26,36 +27,57 @@ export default async function handler(
     const crawler = new WebsiteCrawler(website_url, 5);
     const crawlResult = await crawler.crawl();
     const pages = crawlResult.pages;
+    console.log(`Crawled ${pages.length} pages`);
 
     if (pages.length === 0) {
       return res.status(400).json({ error: "Could not extract content from website" });
     }
 
-    // 2. Analyze with OpenAI
+    // Try Gemini first, fallback to OpenAI if it fails
+    let analysis;
+    const geminiKey = process.env.GEMINI_API_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
-    if (!openaiKey) {
-      return res.status(500).json({ error: "OpenAI API key not configured" });
+
+    if (geminiKey) {
+      try {
+        console.log("Attempting analysis with Gemini (gemini-3.1-pro-preview)...");
+        const geminiAnalyzer = new GeminiAnalyzer(geminiKey);
+        analysis = await geminiAnalyzer.analyzeBrand(pages);
+        console.log("✅ Gemini analysis successful");
+      } catch (geminiError) {
+        console.error("⚠️ Gemini failed, falling back to OpenAI:", geminiError);
+        if (openaiKey) {
+          const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
+          analysis = await openaiAnalyzer.analyzeBrand(pages);
+          console.log("✅ OpenAI fallback successful");
+        } else {
+          throw new Error("Both Gemini and OpenAI failed");
+        }
+      }
+    } else if (openaiKey) {
+      console.log("No Gemini key found, using OpenAI...");
+      const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
+      analysis = await openaiAnalyzer.analyzeBrand(pages);
+    } else {
+      throw new Error("No AI API keys configured");
     }
 
-    const analyzer = new OpenAIAnalyzer(openaiKey);
-    const brandDNA = await analyzer.analyzeBrand(pages);
-
     // 3. Save to database (brand_profiles table)
-    const { data: analysis, error: dbError } = await supabase
+    const { data: analysisData, error: dbError } = await supabase
       .from("brand_profiles")
       .insert({
         user_email: "test@example.com", // Placeholder for testing
         website_url: website_url,
-        company_name: brandDNA.company_name,
-        tagline: brandDNA.tagline,
-        core_services: brandDNA.core_services,
-        target_audience: brandDNA.target_audience,
-        tone_of_voice: brandDNA.tone_of_voice,
-        key_differentiators: brandDNA.key_differentiators,
-        brand_colors: brandDNA.color_palette,
-        industry: brandDNA.industry,
+        company_name: analysis.company_name,
+        tagline: analysis.tagline,
+        core_services: analysis.core_services,
+        target_audience: analysis.target_audience,
+        tone_of_voice: analysis.tone_of_voice,
+        key_differentiators: analysis.key_differentiators,
+        brand_colors: analysis.color_palette,
+        industry: analysis.industry,
         status: "draft",
-        raw_analysis_data: brandDNA as any
+        raw_analysis_data: analysis as any
       })
       .select()
       .single();
@@ -67,8 +89,8 @@ export default async function handler(
 
     return res.status(200).json({
       success: true,
-      analysisId: analysis.id,
-      brandDNA
+      analysisId: analysisData.id,
+      brandDNA: analysis
     });
 
   } catch (error: any) {
