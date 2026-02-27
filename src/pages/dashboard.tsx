@@ -487,18 +487,56 @@ export default function Dashboard() {
                     </div>
 
                     <div>
-                      <Label htmlFor="awards_partnerships">Awards & Partnerships</Label>
-                      <Textarea
-                        id="awards_partnerships"
-                        value={profile.awards_partnerships?.join("\n") || ""}
-                        onChange={(e) => setProfile({
-                          ...profile,
-                          awards_partnerships: e.target.value.split("\n").filter(s => s.trim())
-                        })}
-                        rows={4}
-                        placeholder="Award 1&#10;Partnership 2&#10;Certification 3"
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">One award/partnership per line</p>
+                      <div className="flex items-center justify-between mb-2">
+                        <Label>Awards & Partnerships</Label>
+                        <Button
+                          onClick={() => {
+                            const newAward = prompt("Enter award or partnership:");
+                            if (newAward?.trim()) {
+                              setProfile({
+                                ...profile,
+                                awards_partnerships: [...(profile.awards_partnerships || []), newAward.trim()]
+                              });
+                            }
+                          }}
+                          variant="outline"
+                          size="sm"
+                        >
+                          + Add
+                        </Button>
+                      </div>
+                      {profile.awards_partnerships && profile.awards_partnerships.length > 0 ? (
+                        <div className="space-y-2">
+                          {profile.awards_partnerships.map((award, idx) => (
+                            <div key={idx} className="flex items-center gap-2 p-2 border rounded">
+                              <Input
+                                value={award}
+                                onChange={(e) => {
+                                  const updated = [...profile.awards_partnerships!];
+                                  updated[idx] = e.target.value;
+                                  setProfile({ ...profile, awards_partnerships: updated });
+                                }}
+                                className="flex-1"
+                              />
+                              <Button
+                                onClick={() => {
+                                  const updated = profile.awards_partnerships!.filter((_, i) => i !== idx);
+                                  setProfile({ ...profile, awards_partnerships: updated });
+                                }}
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive"
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground p-4 border rounded bg-muted/50">
+                          No awards or partnerships added yet
+                        </p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -597,18 +635,65 @@ export default function Dashboard() {
                     </div>
 
                     <div>
-                      <Label htmlFor="secondary_categories">Secondary Categories (up to 5)</Label>
-                      <Textarea
-                        id="secondary_categories"
-                        value={profile.secondary_categories?.join("\n") || ""}
-                        onChange={(e) => setProfile({
-                          ...profile,
-                          secondary_categories: e.target.value.split("\n").filter(s => s.trim()).slice(0, 5)
-                        })}
-                        rows={3}
-                        placeholder="family law&#10;corporate law&#10;divorce attorney"
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">One category per line (max 5)</p>
+                      <div className="flex items-center justify-between mb-2">
+                        <Label>Secondary Categories</Label>
+                        <Button
+                          onClick={() => {
+                            if ((profile.secondary_categories || []).length >= 5) {
+                              toast({
+                                title: "Limit Reached",
+                                description: "Maximum 5 secondary categories allowed",
+                                variant: "destructive"
+                              });
+                              return;
+                            }
+                            const newCategory = prompt("Enter category:");
+                            if (newCategory?.trim()) {
+                              setProfile({
+                                ...profile,
+                                secondary_categories: [...(profile.secondary_categories || []), newCategory.trim()]
+                              });
+                            }
+                          }}
+                          variant="outline"
+                          size="sm"
+                          disabled={(profile.secondary_categories || []).length >= 5}
+                        >
+                          + Add
+                        </Button>
+                      </div>
+                      {profile.secondary_categories && profile.secondary_categories.length > 0 ? (
+                        <div className="space-y-2">
+                          {profile.secondary_categories.map((category, idx) => (
+                            <div key={idx} className="flex items-center gap-2 p-2 border rounded">
+                              <Input
+                                value={category}
+                                onChange={(e) => {
+                                  const updated = [...profile.secondary_categories!];
+                                  updated[idx] = e.target.value;
+                                  setProfile({ ...profile, secondary_categories: updated });
+                                }}
+                                className="flex-1"
+                              />
+                              <Button
+                                onClick={() => {
+                                  const updated = profile.secondary_categories!.filter((_, i) => i !== idx);
+                                  setProfile({ ...profile, secondary_categories: updated });
+                                }}
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive"
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground p-4 border rounded bg-muted/50">
+                          No secondary categories added yet (max 5)
+                        </p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>

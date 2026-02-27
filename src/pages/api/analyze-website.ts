@@ -27,10 +27,21 @@ export default async function handler(
     
     // 1. Crawl website
     console.log("Step 1: Crawling website (3 pages for quick basic info)...");
-    const crawler = new WebsiteCrawler(website_url, 3);
-    const crawlResult = await crawler.crawl();
-    const pages = crawlResult.pages;
-    console.log(`✅ Crawled ${pages.length} pages`);
+    let pages;
+    try {
+      const crawler = new WebsiteCrawler(website_url, 3);
+      const crawlResult = await crawler.crawl();
+      pages = crawlResult.pages;
+      console.log(`✅ Crawled ${pages.length} pages`);
+      console.log("Page titles:", pages.map(p => p.title));
+    } catch (crawlError: any) {
+      console.error("❌ Crawl failed:", crawlError.message);
+      console.error("Crawl error stack:", crawlError.stack);
+      return res.status(400).json({ 
+        error: "Failed to crawl website", 
+        details: crawlError.message 
+      });
+    }
 
     if (pages.length === 0) {
       console.error("❌ No pages extracted");
@@ -43,34 +54,63 @@ export default async function handler(
     const openaiKey = process.env.OPENAI_API_KEY;
 
     console.log("Step 2: Running quick AI analysis...");
+    console.log("API Keys available:", { gemini: !!geminiKey, openai: !!openaiKey });
+    
     if (geminiKey) {
       try {
         console.log("Attempting quick analysis with Gemini...");
         const geminiAnalyzer = new GeminiAnalyzer(geminiKey);
         analysis = await geminiAnalyzer.analyzeQuick(pages);
         console.log("✅ Gemini quick analysis successful");
+        console.log("Analysis result keys:", Object.keys(analysis));
       } catch (geminiError: any) {
         console.error("⚠️ Gemini failed:", geminiError.message);
+        console.error("Gemini error stack:", geminiError.stack);
         if (openaiKey) {
           console.log("Falling back to OpenAI...");
-          const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
-          analysis = await openaiAnalyzer.analyzeQuick(pages);
-          console.log("✅ OpenAI fallback successful");
+          try {
+            const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
+            analysis = await openaiAnalyzer.analyzeQuick(pages);
+            console.log("✅ OpenAI fallback successful");
+            console.log("Analysis result keys:", Object.keys(analysis));
+          } catch (openaiError: any) {
+            console.error("❌ OpenAI also failed:", openaiError.message);
+            console.error("OpenAI error stack:", openaiError.stack);
+            return res.status(500).json({ 
+              error: "Both AI services failed", 
+              details: `Gemini: ${geminiError.message}, OpenAI: ${openaiError.message}` 
+            });
+          }
         } else {
-          throw new Error("Gemini failed and no OpenAI key available");
+          return res.status(500).json({ 
+            error: "Gemini failed and no OpenAI key available",
+            details: geminiError.message
+          });
         }
       }
     } else if (openaiKey) {
       console.log("No Gemini key found, using OpenAI...");
-      const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
-      analysis = await openaiAnalyzer.analyzeQuick(pages);
-      console.log("✅ OpenAI quick analysis successful");
+      try {
+        const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
+        analysis = await openaiAnalyzer.analyzeQuick(pages);
+        console.log("✅ OpenAI quick analysis successful");
+        console.log("Analysis result keys:", Object.keys(analysis));
+      } catch (openaiError: any) {
+        console.error("❌ OpenAI failed:", openaiError.message);
+        console.error("OpenAI error stack:", openaiError.stack);
+        return res.status(500).json({ 
+          error: "OpenAI analysis failed",
+          details: openaiError.message
+        });
+      }
     } else {
-      throw new Error("No AI API keys configured");
+      console.error("❌ No AI API keys configured");
+      return res.status(500).json({ error: "No AI API keys configured" });
     }
 
     console.log("Step 3: Saving to database...");
-    // 3. Save to database (brand_profiles table) with basic info only
+    console.log("Analysis data to save:", JSON.stringify(analysis, null, 2));
+    // 3. Save to database (brand_profiles table) with Company + Contact Info
     const { data: analysisData, error: dbError } = await supabase
       .from("brand_profiles")
       .insert({
@@ -78,6 +118,24 @@ export default async function handler(
         website_url: website_url,
         company_name: analysis.company_name || "Unknown",
         tagline: analysis.tagline,
+        short_description: analysis.short_description,
+        long_description: analysis.long_description,
+        about_us: analysis.about_us,
+        process_explanation: analysis.process_explanation,
+        years_experience: analysis.years_experience,
+        projects_completed: analysis.projects_completed,
+        legal_name: analysis.legal_name,
+        business_type: analysis.business_type,
+        satisfaction_guarantee: analysis.satisfaction_guarantee,
+        awards_partnerships: analysis.awards_partnerships || [],
+        business_email: analysis.business_email,
+        business_phone: analysis.business_phone,
+        business_category: analysis.business_category,
+        secondary_categories: analysis.secondary_categories || [],
+        hours_operation: analysis.hours_operation,
+        service_areas: analysis.service_areas || [],
+        social_links: analysis.social_links,
+        payment_methods: analysis.payment_methods || [],
         core_services: analysis.core_services || [],
         industry: analysis.industry,
         status: "draft",
