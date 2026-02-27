@@ -159,10 +159,13 @@ export default function Dashboard() {
 
   // Load profile data
   useEffect(() => {
-    if (profileId) {
-      loadProfile(profileId as string);
+    if (!router.isReady) return;
+    
+    const id = Array.isArray(profileId) ? profileId[0] : profileId;
+    if (id) {
+      loadProfile(id);
     }
-  }, [profileId]);
+  }, [profileId, router.isReady]);
 
   const handleSave = async () => {
     if (!profileId || !profile) return;
