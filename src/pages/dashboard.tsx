@@ -87,6 +87,7 @@ export default function Dashboard() {
   const [activeSection, setActiveSection] = useState<Section>("company");
   const [profile, setProfile] = useState<BrandProfile | null>(null);
   const [shareToken, setShareToken] = useState<string>("");
+  const [enhancingSection, setEnhancingSection] = useState<Section | null>(null);
 
   useEffect(() => {
     if (profileId && typeof profileId === "string") {
@@ -130,6 +131,45 @@ export default function Dashboard() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEnhanceSection = async (section: Section) => {
+    if (!profileId || !profile) return;
+
+    setEnhancingSection(section);
+    try {
+      const response = await fetch("/api/enhance-section", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: profileId,
+          section,
+          website_url: profile.website_url
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Enhancement failed");
+      }
+
+      const result = await response.json();
+      
+      // Reload profile to get updated data
+      await loadProfile(profileId as string);
+      
+      toast({
+        title: "Enhanced!",
+        description: `${section.charAt(0).toUpperCase() + section.slice(1)} section has been enhanced with AI`
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to enhance section",
+        variant: "destructive"
+      });
+    } finally {
+      setEnhancingSection(null);
     }
   };
 
@@ -281,146 +321,29 @@ export default function Dashboard() {
                   <p className="text-muted-foreground mt-2">Core details about your business</p>
                 </div>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Basic Information</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <Label htmlFor="company_name">Company Name *</Label>
-                      <Input
-                        id="company_name"
-                        value={profile.company_name}
-                        onChange={(e) => setProfile({ ...profile, company_name: e.target.value })}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="legal_name">Legal Business Name</Label>
-                      <Input
-                        id="legal_name"
-                        value={profile.legal_name || ""}
-                        onChange={(e) => setProfile({ ...profile, legal_name: e.target.value })}
-                        placeholder="Can be the same or different from commonly used name"
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="business_type">Business Type</Label>
-                      <Input
-                        id="business_type"
-                        value={profile.business_type || ""}
-                        onChange={(e) => setProfile({ ...profile, business_type: e.target.value })}
-                        placeholder="LLC, Corporation, Sole Proprietorship, etc."
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Business Descriptions</CardTitle>
-                    <CardDescription>Tell us about your business in different formats</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <Label htmlFor="short_description">Short Business Description</Label>
-                      <Textarea
-                        id="short_description"
-                        value={profile.short_description || ""}
-                        onChange={(e) => setProfile({ ...profile, short_description: e.target.value })}
-                        rows={2}
-                        placeholder="1-2 sentence elevator pitch"
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="long_description">Long Business Description</Label>
-                      <Textarea
-                        id="long_description"
-                        value={profile.long_description || ""}
-                        onChange={(e) => setProfile({ ...profile, long_description: e.target.value })}
-                        rows={4}
-                        placeholder="2-3 paragraph detailed description"
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="about_us">About Us Text</Label>
-                      <Textarea
-                        id="about_us"
-                        value={profile.about_us || ""}
-                        onChange={(e) => setProfile({ ...profile, about_us: e.target.value })}
-                        rows={5}
-                        placeholder="Your complete story - who you are, what you do, why you do it"
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="process_explanation">Explain Your Process</Label>
-                      <Textarea
-                        id="process_explanation"
-                        value={profile.process_explanation || ""}
-                        onChange={(e) => setProfile({ ...profile, process_explanation: e.target.value })}
-                        rows={4}
-                        placeholder="Step-by-step explanation of how you work with clients"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Experience & Credibility</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid md:grid-cols-2 gap-4">
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardContent className="pt-6">
+                    <div className="flex items-center justify-between">
                       <div>
-                        <Label htmlFor="years_experience">Years of Experience</Label>
-                        <Input
-                          id="years_experience"
-                          type="number"
-                          value={profile.years_experience || ""}
-                          onChange={(e) => setProfile({ ...profile, years_experience: parseInt(e.target.value) || undefined })}
-                          placeholder="e.g., 10"
-                        />
+                        <h3 className="font-semibold text-lg">Want more detailed company information?</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          AI will analyze 25 pages of your website to extract comprehensive business details
+                        </p>
                       </div>
-
-                      <div>
-                        <Label htmlFor="projects_completed">Number of Projects Completed</Label>
-                        <Input
-                          id="projects_completed"
-                          type="number"
-                          value={profile.projects_completed || ""}
-                          onChange={(e) => setProfile({ ...profile, projects_completed: parseInt(e.target.value) || undefined })}
-                          placeholder="e.g., 500"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <Label htmlFor="satisfaction_guarantee">Satisfaction Guarantee Text</Label>
-                      <Textarea
-                        id="satisfaction_guarantee"
-                        value={profile.satisfaction_guarantee || ""}
-                        onChange={(e) => setProfile({ ...profile, satisfaction_guarantee: e.target.value })}
-                        rows={3}
-                        placeholder="Your guarantee or promise to clients"
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="awards_partnerships">Awards/Partnerships</Label>
-                      <Textarea
-                        id="awards_partnerships"
-                        value={profile.awards_partnerships?.join("\n") || ""}
-                        onChange={(e) => setProfile({
-                          ...profile,
-                          awards_partnerships: e.target.value.split("\n").filter(s => s.trim())
-                        })}
-                        rows={3}
-                        placeholder="One award or partnership per line"
-                      />
+                      <Button 
+                        onClick={() => handleEnhanceSection("company")}
+                        disabled={enhancingSection === "company"}
+                        size="lg"
+                      >
+                        {enhancingSection === "company" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Enhancing...
+                          </>
+                        ) : (
+                          "Enhance with AI"
+                        )}
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -434,6 +357,33 @@ export default function Dashboard() {
                   <h1 className="text-3xl font-bold tracking-tight">Contact Information</h1>
                   <p className="text-muted-foreground mt-2">How customers can reach you</p>
                 </div>
+
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardContent className="pt-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-lg">Want more detailed contact information?</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          AI will analyze your website to extract hours, locations, social links, and more
+                        </p>
+                      </div>
+                      <Button 
+                        onClick={() => handleEnhanceSection("contact")}
+                        disabled={enhancingSection === "contact"}
+                        size="lg"
+                      >
+                        {enhancingSection === "contact" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Enhancing...
+                          </>
+                        ) : (
+                          "Enhance with AI"
+                        )}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
 
                 <Card>
                   <CardHeader>
@@ -662,6 +612,33 @@ export default function Dashboard() {
                   <p className="text-muted-foreground mt-2">What you offer to clients</p>
                 </div>
 
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardContent className="pt-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-lg">Want detailed service breakdowns?</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          AI will analyze your service pages to extract demographics, problems, solutions, and FAQs
+                        </p>
+                      </div>
+                      <Button 
+                        onClick={() => handleEnhanceSection("services")}
+                        disabled={enhancingSection === "services"}
+                        size="lg"
+                      >
+                        {enhancingSection === "services" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Enhancing...
+                          </>
+                        ) : (
+                          "Enhance with AI"
+                        )}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
                 <Card>
                   <CardHeader>
                     <CardTitle>Core Services Overview</CardTitle>
@@ -832,6 +809,33 @@ export default function Dashboard() {
                   <h1 className="text-3xl font-bold tracking-tight">Audience Information</h1>
                   <p className="text-muted-foreground mt-2">Understanding your customers</p>
                 </div>
+
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardContent className="pt-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-lg">Want deeper audience insights?</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          AI will analyze your content to identify target demographics, pain points, and FAQs
+                        </p>
+                      </div>
+                      <Button 
+                        onClick={() => handleEnhanceSection("audience")}
+                        disabled={enhancingSection === "audience"}
+                        size="lg"
+                      >
+                        {enhancingSection === "audience" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Enhancing...
+                          </>
+                        ) : (
+                          "Enhance with AI"
+                        )}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
 
                 <Card>
                   <CardHeader>
