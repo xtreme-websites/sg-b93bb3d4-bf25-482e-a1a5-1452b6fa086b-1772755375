@@ -24,7 +24,7 @@ export default async function handler(
 
   try {
     // 1. Crawl website
-    const crawler = new WebsiteCrawler(website_url, 5);
+    const crawler = new WebsiteCrawler(website_url, 25);
     const crawlResult = await crawler.crawl();
     const pages = crawlResult.pages;
     console.log(`Crawled ${pages.length} pages`);
