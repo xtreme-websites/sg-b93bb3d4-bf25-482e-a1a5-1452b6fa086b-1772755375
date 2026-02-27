@@ -7,11 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Check, ExternalLink, Copy, Save, Building2, Phone, Briefcase, Users, ChevronRight } from "lucide-react";
+import { Loader2, Check, ExternalLink, Copy, Save, Building2, Phone, Briefcase, Users, ChevronRight, AlertCircle } from "lucide-react";
 import { brandAnalysisService } from "@/services/brandAnalysisService";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface BrandProfile {
   id: string;
@@ -87,6 +88,7 @@ export default function Dashboard() {
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>("company");
   const [profile, setProfile] = useState<BrandProfile | null>(null);
@@ -94,23 +96,34 @@ export default function Dashboard() {
   const [enhancingSection, setEnhancingSection] = useState<Section | null>(null);
 
   const loadProfile = async (id: string) => {
-    const { data, error } = await supabase
-      .from("brand_profiles")
-      .select("*")
-      .eq("id", id)
-      .single();
+    try {
+      setLoading(true);
+      setError(null);
+      
+      console.log("Fetching profile with ID:", id);
+      
+      const { data, error: fetchError } = await supabase
+        .from("brand_profiles")
+        .select("*")
+        .eq("id", id)
+        .single();
 
-    if (error) {
-      console.error("Error fetching profile:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load profile data",
-        variant: "destructive"
-      });
-      return;
-    }
+      if (fetchError) {
+        console.error("Error fetching profile:", fetchError);
+        setError(`Failed to load profile: ${fetchError.message}`);
+        setLoading(false);
+        return;
+      }
 
-    if (data) {
+      if (!data) {
+        console.error("No profile data found");
+        setError("Profile not found");
+        setLoading(false);
+        return;
+      }
+
+      console.log("Profile data loaded:", data);
+
       setProfile({
         id: data.id,
         company_name: data.company_name || "",
@@ -154,6 +167,12 @@ export default function Dashboard() {
         
         raw_analysis_data: data.raw_analysis_data
       });
+
+      setLoading(false);
+    } catch (err: any) {
+      console.error("Unexpected error loading profile:", err);
+      setError(`Unexpected error: ${err.message}`);
+      setLoading(false);
     }
   };
 
@@ -163,7 +182,12 @@ export default function Dashboard() {
     
     const id = Array.isArray(profileId) ? profileId[0] : profileId;
     if (id) {
+      console.log("Router ready, loading profile:", id);
       loadProfile(id);
+    } else {
+      console.log("No profileId in URL");
+      setError("No profile ID provided");
+      setLoading(false);
     }
   }, [profileId, router.isReady]);
 
@@ -205,7 +229,15 @@ export default function Dashboard() {
           brand_colors: profile.color_palette
         })
         .eq("id", id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Saved!",
+        description: "Your changes have been saved successfully"
+      });
     } catch (error) {
+      console.error("Save error:", error);
       toast({
         title: "Error",
         description: "Failed to save changes",
@@ -297,8 +329,32 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-4">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-lg text-muted-foreground">Loading your Brand DNA profile...</p>
+        <p className="text-sm text-muted-foreground mt-2">This may take a moment</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-4">
+        <Alert variant="destructive" className="max-w-md">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            <p className="font-semibold mb-2">Error Loading Profile</p>
+            <p className="text-sm">{error}</p>
+            <Button 
+              onClick={() => router.push("/")} 
+              variant="outline" 
+              size="sm"
+              className="mt-4"
+            >
+              Return to Home
+            </Button>
+          </AlertDescription>
+        </Alert>
       </div>
     );
   }
@@ -306,7 +362,12 @@ export default function Dashboard() {
   if (!profile) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <p className="text-muted-foreground">Brand profile not found</p>
+        <div className="text-center">
+          <p className="text-muted-foreground mb-4">Brand profile not found</p>
+          <Button onClick={() => router.push("/")} variant="outline">
+            Return to Home
+          </Button>
+        </div>
       </div>
     );
   }
