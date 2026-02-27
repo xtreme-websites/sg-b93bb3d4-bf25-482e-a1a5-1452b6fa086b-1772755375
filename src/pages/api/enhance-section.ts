@@ -59,6 +59,7 @@ export default async function handler(
     if (process.env.GEMINI_API_KEY) {
       analyzer = new GeminiAnalyzer(process.env.GEMINI_API_KEY);
       console.log("Using Gemini Analyzer");
+      console.log("Available methods:", Object.getOwnPropertyNames(Object.getPrototypeOf(analyzer)));
     } else if (process.env.OPENAI_API_KEY) {
       analyzer = new OpenAIAnalyzer(process.env.OPENAI_API_KEY);
       console.log("Using OpenAI Analyzer");
