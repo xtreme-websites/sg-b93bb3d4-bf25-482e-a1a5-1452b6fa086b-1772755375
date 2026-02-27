@@ -79,7 +79,7 @@ export type Database = {
           contact_form_fields: string[] | null
           core_services: string[] | null
           created_at: string | null
-          hours_of_operation: Json | null
+          hours_of_operation: string | null
           id: string
           industry: string | null
           key_differentiators: string[] | null
@@ -92,6 +92,7 @@ export type Database = {
           raw_analysis_data: Json | null
           satisfaction_guarantee_text: string | null
           service_areas: string[] | null
+          services_detailed: Json | null
           share_token: string | null
           short_description: string | null
           social_profiles: Json | null
@@ -123,7 +124,7 @@ export type Database = {
           contact_form_fields?: string[] | null
           core_services?: string[] | null
           created_at?: string | null
-          hours_of_operation?: Json | null
+          hours_of_operation?: string | null
           id?: string
           industry?: string | null
           key_differentiators?: string[] | null
@@ -136,6 +137,7 @@ export type Database = {
           raw_analysis_data?: Json | null
           satisfaction_guarantee_text?: string | null
           service_areas?: string[] | null
+          services_detailed?: Json | null
           share_token?: string | null
           short_description?: string | null
           social_profiles?: Json | null
@@ -167,7 +169,7 @@ export type Database = {
           contact_form_fields?: string[] | null
           core_services?: string[] | null
           created_at?: string | null
-          hours_of_operation?: Json | null
+          hours_of_operation?: string | null
           id?: string
           industry?: string | null
           key_differentiators?: string[] | null
@@ -180,6 +182,7 @@ export type Database = {
           raw_analysis_data?: Json | null
           satisfaction_guarantee_text?: string | null
           service_areas?: string[] | null
+          services_detailed?: Json | null
           share_token?: string | null
           short_description?: string | null
           social_profiles?: Json | null

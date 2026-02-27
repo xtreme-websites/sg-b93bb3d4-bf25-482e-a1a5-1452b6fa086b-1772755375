@@ -136,6 +136,7 @@ export default async function handler(
         business_secondary_categories: ensureArray(analysis.secondary_categories), // Map -> business_secondary_categories
         hours_of_operation: ensureString(analysis.hours_operation), // Map -> hours_of_operation
         service_areas: ensureArray(analysis.service_areas),
+        services_detailed: [],
         social_profiles: analysis.social_links || {}, // Map -> social_profiles (JSONB)
         payment_methods: ensureArray(analysis.payment_methods),
         core_services: ensureArray(analysis.core_services),
