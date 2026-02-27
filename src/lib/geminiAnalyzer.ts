@@ -289,4 +289,417 @@ ${combinedContent}
       };
     }
   }
+
+  // Enhancement methods
+  async analyzeServices(pages: PageContent[]): Promise<Service[]> {
+    try {
+      // Safely handle pages array
+      if (!Array.isArray(pages) || pages.length === 0) {
+        throw new Error("No pages provided for analysis");
+      }
+
+      // Combine page content with safety checks
+      const combinedContent = pages
+        .map((p) => {
+          // Handle potential variation in property names (text vs content)
+          const pAny = p as any;
+          const text = p.content || pAny.text || "";
+          const title = p.title || "";
+          const desc = p.metaDescription || pAny.description || "";
+          
+          // Only slice if content exists
+          return `
+Page: ${title}
+Description: ${desc}
+Content: ${text ? text.slice(0, 5000) : "No content available"}
+          `.trim();
+        })
+        .join("\n\n");
+
+      const prompt = `Extract detailed service information from this website. Return ONLY valid JSON (no markdown):
+
+${combinedContent}
+
+{
+  "services_detailed": [
+    {
+      "name": "Service Name",
+      "target_demographic": "Who this service is for",
+      "client_problems": "Problems clients face before using this service",
+      "solution": "How this service solves those problems",
+      "key_point": "Most important thing to know",
+      "process": "Step-by-step process",
+      "faqs": [
+        {"question": "Common question 1?", "answer": "Answer 1"},
+        {"question": "Common question 2?", "answer": "Answer 2"}
+      ]
+    }
+  ]
+}`;
+
+      const result = await this.model.generateContent(prompt);
+      const responseText = result.response.text();
+
+      console.log("Gemini raw response:", responseText.substring(0, 500));
+
+      // Clean up response - remove markdown code blocks
+      const cleanedText = responseText
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedText);
+      
+      // Ensure required fields exist with fallbacks
+      const services: Service[] = Array.isArray(parsed.services_detailed) ? parsed.services_detailed : [];
+      return services;
+
+    } catch (error: any) {
+      console.error("Failed to parse services Gemini response:", error.message);
+      
+      // Return minimal valid data if parsing fails
+      return [];
+    }
+  }
+
+  async analyzeAudience(pages: PageContent[]): Promise<Array<{ question: string; answer: string }>> {
+    try {
+      // Safely handle pages array
+      if (!Array.isArray(pages) || pages.length === 0) {
+        throw new Error("No pages provided for analysis");
+      }
+
+      // Combine page content with safety checks
+      const combinedContent = pages
+        .map((p) => {
+          // Handle potential variation in property names (text vs content)
+          const pAny = p as any;
+          const text = p.content || pAny.text || "";
+          const title = p.title || "";
+          const desc = p.metaDescription || pAny.description || "";
+          
+          // Only slice if content exists
+          return `
+Page: ${title}
+Description: ${desc}
+Content: ${text ? text.slice(0, 5000) : "No content available"}
+          `.trim();
+        })
+        .join("\n\n");
+
+      const prompt = `Extract audience questions and answers from this website. Return ONLY valid JSON (no markdown):
+
+${combinedContent}
+
+{
+  "audience_questions": [
+    {"question": "What makes you different?", "answer": "Our unique approach..."},
+    {"question": "How long does it take?", "answer": "Typical timeline..."}
+  ]
+}`;
+
+      const result = await this.model.generateContent(prompt);
+      const responseText = result.response.text();
+
+      console.log("Gemini raw response:", responseText.substring(0, 500));
+
+      // Clean up response - remove markdown code blocks
+      const cleanedText = responseText
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedText);
+      
+      // Ensure required fields exist with fallbacks
+      const questions: Array<{ question: string; answer: string }> = Array.isArray(parsed.audience_questions) ? parsed.audience_questions : [];
+      return questions;
+
+    } catch (error: any) {
+      console.error("Failed to parse audience Gemini response:", error.message);
+      
+      // Return minimal valid data if parsing fails
+      return [];
+    }
+  }
+
+  async analyzeContactInfo(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    try {
+      // Safely handle pages array
+      if (!Array.isArray(pages) || pages.length === 0) {
+        throw new Error("No pages provided for analysis");
+      }
+
+      // Combine page content with safety checks
+      const combinedContent = pages
+        .map((p) => {
+          // Handle potential variation in property names (text vs content)
+          const pAny = p as any;
+          const text = p.content || pAny.text || "";
+          const title = p.title || "";
+          const desc = p.metaDescription || pAny.description || "";
+          
+          // Only slice if content exists
+          return `
+Page: ${title}
+Description: ${desc}
+Content: ${text ? text.slice(0, 5000) : "No content available"}
+          `.trim();
+        })
+        .join("\n\n");
+
+      const prompt = `Extract contact information from this website. Return ONLY valid JSON (no markdown):
+
+${combinedContent}
+
+{
+  "business_email": "contact email",
+  "business_phone": "phone number",
+  "website_url": "${pages[0]?.url || ''}",
+  "hours_operation": "business hours if found",
+  "service_areas": ["City 1", "City 2"],
+  "payment_methods": ["Cash", "Credit Card"],
+  "social_links": {
+    "facebook": "url or null",
+    "instagram": "url or null",
+    "twitter": "url or null",
+    "linkedin": "url or null",
+    "tiktok": null,
+    "pinterest": null
+  }
+}`;
+
+      const result = await this.model.generateContent(prompt);
+      const responseText = result.response.text();
+
+      console.log("Gemini raw response:", responseText.substring(0, 500));
+
+      // Clean up response - remove markdown code blocks
+      const cleanedText = responseText
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedText);
+      
+      // Ensure required fields exist with fallbacks
+      const result_data: Partial<BrandDNA> = {
+        company_name: pages[0]?.title || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        industry: "Unknown",
+        core_services: [],
+        ...parsed
+      };
+
+      console.log("Gemini parsed result:", result_data);
+      return result_data;
+
+    } catch (error: any) {
+      console.error("Failed to parse contact info Gemini response:", error.message);
+      
+      // Return minimal valid data if parsing fails
+      return {
+        company_name: pages[0]?.title || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        short_description: pages[0]?.metaDescription || "",
+        core_services: [],
+        industry: "Unknown"
+      };
+    }
+  }
+
+  async analyzeCompanyInfo(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    try {
+      // Safely handle pages array
+      if (!Array.isArray(pages) || pages.length === 0) {
+        throw new Error("No pages provided for analysis");
+      }
+
+      // Combine page content with safety checks
+      const combinedContent = pages
+        .map((p) => {
+          // Handle potential variation in property names (text vs content)
+          const pAny = p as any;
+          const text = p.content || pAny.text || "";
+          const title = p.title || "";
+          const desc = p.metaDescription || pAny.description || "";
+          
+          // Only slice if content exists
+          return `
+Page: ${title}
+Description: ${desc}
+Content: ${text ? text.slice(0, 5000) : "No content available"}
+          `.trim();
+        })
+        .join("\n\n");
+
+      const prompt = `Extract company information from this website. Return ONLY valid JSON (no markdown):
+
+${combinedContent}
+
+{
+  "company_name": "Official company name",
+  "tagline": "Main tagline or value proposition",
+  "legal_name": "Legal business name if different",
+  "business_type": "LLC, Corporation, etc.",
+  "industry": "Primary industry",
+  "business_category": "Main business category",
+  "secondary_categories": ["category1", "category2"],
+  "short_description": "1-2 sentence elevator pitch",
+  "long_description": "2-3 paragraph description",
+  "about_us": "About us section",
+  "process_explanation": "How they work",
+  "years_experience": 10,
+  "projects_completed": 100,
+  "satisfaction_guarantee": "Their guarantee",
+  "awards_partnerships": ["Award 1", "Partnership 2"],
+  "core_services": ["Service 1", "Service 2", "Service 3"]
+}`;
+
+      const result = await this.model.generateContent(prompt);
+      const responseText = result.response.text();
+
+      console.log("Gemini raw response:", responseText.substring(0, 500));
+
+      // Clean up response - remove markdown code blocks
+      const cleanedText = responseText
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedText);
+      
+      // Ensure required fields exist with fallbacks
+      const result_data: Partial<BrandDNA> = {
+        company_name: parsed.company_name || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        industry: parsed.industry || "Unknown",
+        core_services: Array.isArray(parsed.core_services) ? parsed.core_services : [],
+        ...parsed
+      };
+
+      console.log("Gemini parsed result:", result_data);
+      return result_data;
+
+    } catch (error: any) {
+      console.error("Failed to parse company info Gemini response:", error.message);
+      
+      // Return minimal valid data if parsing fails
+      return {
+        company_name: pages[0]?.title || "Unknown Company",
+        website_url: pages[0]?.url || "",
+        short_description: pages[0]?.metaDescription || "",
+        core_services: [],
+        industry: "Unknown"
+      };
+    }
+  }
+
+  // Enhancement methods for deep-dive analysis
+  async enhanceCompanyInfo(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    const combinedContent = pages.map(p => `${p.title}\n${p.content?.slice(0, 3000) || ""}`).join("\n\n");
+    
+    const prompt = `Analyze this company's website deeply and extract comprehensive company information. Return ONLY valid JSON:
+
+${combinedContent}
+
+{
+  "short_description": "Compelling 1-2 sentence pitch",
+  "long_description": "Detailed 2-3 paragraph description",
+  "about_us": "Complete about us story with personality",
+  "process_explanation": "Step-by-step how they work",
+  "years_experience": 10,
+  "projects_completed": 100,
+  "legal_name": "Legal business name",
+  "business_type": "LLC/Corporation/etc",
+  "satisfaction_guarantee": "Their guarantee statement",
+  "awards_partnerships": ["Award 1", "Partnership 2"]
+}`;
+
+    const result = await this.model.generateContent(prompt);
+    const cleanedText = result.response.text().replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    return JSON.parse(cleanedText);
+  }
+
+  async enhanceContactInfo(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    const combinedContent = pages.map(p => `${p.title}\n${p.content?.slice(0, 3000) || ""}`).join("\n\n");
+    
+    const prompt = `Extract all contact and business information from this website. Return ONLY valid JSON:
+
+${combinedContent}
+
+{
+  "business_email": "contact@company.com",
+  "business_phone": "(555) 123-4567",
+  "business_category": "Primary category",
+  "secondary_categories": ["category1", "category2"],
+  "hours_operation": "Mon-Fri: 9am-5pm",
+  "service_areas": ["City 1", "City 2"],
+  "payment_methods": ["Cash", "Credit Card"],
+  "social_links": {
+    "facebook": "url",
+    "instagram": "url",
+    "twitter": "url",
+    "linkedin": "url",
+    "tiktok": null,
+    "pinterest": null
+  }
+}`;
+
+    const result = await this.model.generateContent(prompt);
+    const cleanedText = result.response.text().replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    return JSON.parse(cleanedText);
+  }
+
+  async enhanceServices(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    const combinedContent = pages.map(p => `${p.title}\n${p.content?.slice(0, 3000) || ""}`).join("\n\n");
+    
+    const prompt = `Extract detailed service information from this website. Return ONLY valid JSON:
+
+${combinedContent}
+
+{
+  "core_services": ["Service 1", "Service 2", "Service 3"],
+  "services_detailed": [
+    {
+      "name": "Service Name",
+      "target_demographic": "Who this is for",
+      "client_problems": "Problems solved",
+      "solution": "How it solves them",
+      "key_point": "Most important benefit",
+      "process": "Step-by-step process",
+      "faqs": [
+        {"question": "Common Q?", "answer": "Answer"}
+      ]
+    }
+  ]
+}`;
+
+    const result = await this.model.generateContent(prompt);
+    const cleanedText = result.response.text().replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    return JSON.parse(cleanedText);
+  }
+
+  async enhanceAudience(pages: PageContent[]): Promise<Partial<BrandDNA>> {
+    const combinedContent = pages.map(p => `${p.title}\n${p.content?.slice(0, 3000) || ""}`).join("\n\n");
+    
+    const prompt = `Analyze the target audience and brand positioning from this website. Return ONLY valid JSON:
+
+${combinedContent}
+
+{
+  "target_audience": "Detailed ideal customer description",
+  "tone_of_voice": "professional/casual/technical/friendly",
+  "key_differentiators": ["Unique point 1", "Unique point 2"],
+  "color_palette": ["#hexcode1", "#hexcode2"],
+  "audience_questions": [
+    {"question": "What makes you different?", "answer": "Our approach..."},
+    {"question": "Common concern?", "answer": "How we address it..."}
+  ]
+}`;
+
+    const result = await this.model.generateContent(prompt);
+    const cleanedText = result.response.text().replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    return JSON.parse(cleanedText);
+  }
 }
