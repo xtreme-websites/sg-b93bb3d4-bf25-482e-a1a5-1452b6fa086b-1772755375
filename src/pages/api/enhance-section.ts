@@ -70,28 +70,38 @@ export default async function handler(
     console.log(`Step 2: Enhancing ${section} info...`);
     let sectionData: any;
     
-    if (section === "company") {
-      sectionData = await analyzer.enhanceCompanyInfo(pagesForAnalysis);
-    } else if (section === "contact") {
-      sectionData = await analyzer.enhanceContactInfo(pagesForAnalysis);
-      
-      // Merge crawled social links if AI missed them
-      if (crawlResult.socialLinks) {
-        sectionData.social_links = {
-          facebook: sectionData.social_links?.facebook || crawlResult.socialLinks.facebook || null,
-          instagram: sectionData.social_links?.instagram || crawlResult.socialLinks.instagram || null,
-          twitter: sectionData.social_links?.twitter || crawlResult.socialLinks.twitter || null,
-          linkedin: sectionData.social_links?.linkedin || crawlResult.socialLinks.linkedin || null,
-          tiktok: sectionData.social_links?.tiktok || crawlResult.socialLinks.tiktok || null,
-          pinterest: sectionData.social_links?.pinterest || crawlResult.socialLinks.pinterest || null
-        };
+    try {
+      if (section === "company") {
+        console.log("→ Calling enhanceCompanyInfo...");
+        sectionData = await analyzer.enhanceCompanyInfo(pagesForAnalysis);
+      } else if (section === "contact") {
+        console.log("→ Calling enhanceContactInfo...");
+        sectionData = await analyzer.enhanceContactInfo(pagesForAnalysis);
+        
+        // Merge crawled social links if AI missed them
+        if (crawlResult.socialLinks) {
+          sectionData.social_links = {
+            facebook: sectionData.social_links?.facebook || crawlResult.socialLinks.facebook || null,
+            instagram: sectionData.social_links?.instagram || crawlResult.socialLinks.instagram || null,
+            twitter: sectionData.social_links?.twitter || crawlResult.socialLinks.twitter || null,
+            linkedin: sectionData.social_links?.linkedin || crawlResult.socialLinks.linkedin || null,
+            tiktok: sectionData.social_links?.tiktok || crawlResult.socialLinks.tiktok || null,
+            pinterest: sectionData.social_links?.pinterest || crawlResult.socialLinks.pinterest || null
+          };
+        }
+      } else if (section === "services") {
+        console.log("→ Calling enhanceServices...");
+        sectionData = await analyzer.enhanceServices(pagesForAnalysis);
+      } else if (section === "audience") {
+        console.log("→ Calling enhanceAudience...");
+        sectionData = await analyzer.enhanceAudience(pagesForAnalysis);
+      } else {
+        throw new Error(`Unknown section: ${section}`);
       }
-    } else if (section === "services") {
-      sectionData = await analyzer.enhanceServices(pagesForAnalysis);
-    } else if (section === "audience") {
-      sectionData = await analyzer.enhanceAudience(pagesForAnalysis);
-    } else {
-      throw new Error(`Unknown section: ${section}`);
+      console.log(`✅ Enhancement complete for ${section}`);
+    } catch (enhanceError: any) {
+      console.error(`❌ Enhancement method failed for ${section}:`, enhanceError);
+      throw new Error(`Enhancement failed: ${enhanceError.message}`);
     }
 
     // 5. Update Database
