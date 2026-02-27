@@ -11,6 +11,7 @@ import { Loader2, Check, ExternalLink, Copy, Save, Building2, Phone, Briefcase, 
 import { brandAnalysisService } from "@/services/brandAnalysisService";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 interface BrandProfile {
   id: string;
@@ -65,6 +66,9 @@ interface BrandProfile {
   key_differentiators?: string[];
   audience_questions?: Array<{ question: string; answer: string }>;
   
+  industry?: string;
+  color_palette?: string[];
+
   raw_analysis_data?: any;
 }
 
@@ -89,40 +93,83 @@ export default function Dashboard() {
   const [shareToken, setShareToken] = useState<string>("");
   const [enhancingSection, setEnhancingSection] = useState<Section | null>(null);
 
-  useEffect(() => {
-    if (profileId && typeof profileId === "string") {
-      loadProfile(profileId);
-    }
-  }, [profileId]);
-
   const loadProfile = async (id: string) => {
-    try {
-      const data = await brandAnalysisService.getProfile(id);
-      setProfile(data as unknown as BrandProfile);
-      
-      const token = await brandAnalysisService.generateShareToken(id);
-      setShareToken(token.token);
-    } catch (error) {
+    const { data, error } = await supabase
+      .from("brand_profiles")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (error) {
+      console.error("Error fetching profile:", error);
       toast({
         title: "Error",
-        description: "Failed to load brand profile",
+        description: "Failed to load profile data",
         variant: "destructive"
       });
-    } finally {
-      setLoading(false);
+      return;
+    }
+
+    if (data) {
+      setProfile({
+        ...data,
+        about_us: data.about_us_text,
+        process_explanation: data.process_description,
+        legal_name: data.legal_business_name,
+        business_category: data.business_category,
+        hours_operation: data.hours_of_operation,
+        social_links: data.social_profiles as any,
+        satisfaction_guarantee: data.satisfaction_guarantee_text,
+        industry: data.industry,
+        color_palette: data.brand_colors
+      });
     }
   };
+
+  // Load profile data
+  useEffect(() => {
+    if (profileId) {
+      loadProfile(profileId as string);
+    }
+  }, [profileId]);
 
   const handleSave = async () => {
     if (!profileId || !profile) return;
 
     setSaving(true);
     try {
-      await brandAnalysisService.updateProfile(profileId as string, profile);
-      toast({
-        title: "Saved!",
-        description: "Your brand DNA has been updated"
-      });
+      const { error } = await supabase
+        .from("brand_profiles")
+        .update({
+          company_name: profile.company_name,
+          tagline: profile.tagline,
+          short_description: profile.short_description,
+          long_description: profile.long_description,
+          about_us_text: profile.about_us,
+          process_description: profile.process_explanation,
+          years_experience: profile.years_experience,
+          projects_completed: profile.projects_completed,
+          legal_business_name: profile.legal_name,
+          business_type: profile.business_type,
+          satisfaction_guarantee_text: profile.satisfaction_guarantee,
+          awards_partnerships: profile.awards_partnerships,
+          business_email: profile.business_email,
+          business_phone: profile.business_phone,
+          business_category: profile.business_category,
+          business_secondary_categories: profile.secondary_categories,
+          hours_of_operation: profile.hours_operation,
+          service_areas: profile.service_areas,
+          social_profiles: profile.social_links,
+          payment_methods: profile.payment_methods,
+          core_services: profile.core_services,
+          target_audience: profile.target_audience,
+          tone_of_voice: profile.tone_of_voice,
+          key_differentiators: profile.key_differentiators,
+          audience_questions: profile.audience_questions,
+          industry: profile.industry,
+          brand_colors: profile.color_palette
+        })
+        .eq("id", profileId);
     } catch (error) {
       toast({
         title: "Error",
