@@ -61,15 +61,40 @@ export type Database = {
       }
       brand_profiles: {
         Row: {
+          about_us_text: string | null
+          audience_questions: Json | null
+          awards_partnerships: string[] | null
           brand_colors: string[] | null
+          business_category: string | null
+          business_email: string | null
+          business_name_address_changed: boolean | null
+          business_opening_date: string | null
+          business_phone: string | null
+          business_secondary_categories: string[] | null
+          business_type: string | null
+          company_additional_info: string | null
+          company_ein: string | null
           company_name: string | null
+          contact_additional_info: string | null
+          contact_form_fields: string[] | null
           core_services: string[] | null
           created_at: string | null
+          hours_of_operation: Json | null
           id: string
           industry: string | null
           key_differentiators: string[] | null
+          legal_business_name: string | null
+          long_description: string | null
+          name_address_change_details: string | null
+          payment_methods: string[] | null
+          process_description: string | null
+          projects_completed: number | null
           raw_analysis_data: Json | null
+          satisfaction_guarantee_text: string | null
+          service_areas: string[] | null
           share_token: string | null
+          short_description: string | null
+          social_profiles: Json | null
           status: string | null
           tagline: string | null
           target_audience: string | null
@@ -77,17 +102,43 @@ export type Database = {
           updated_at: string | null
           user_email: string
           website_url: string
+          years_experience: number | null
         }
         Insert: {
+          about_us_text?: string | null
+          audience_questions?: Json | null
+          awards_partnerships?: string[] | null
           brand_colors?: string[] | null
+          business_category?: string | null
+          business_email?: string | null
+          business_name_address_changed?: boolean | null
+          business_opening_date?: string | null
+          business_phone?: string | null
+          business_secondary_categories?: string[] | null
+          business_type?: string | null
+          company_additional_info?: string | null
+          company_ein?: string | null
           company_name?: string | null
+          contact_additional_info?: string | null
+          contact_form_fields?: string[] | null
           core_services?: string[] | null
           created_at?: string | null
+          hours_of_operation?: Json | null
           id?: string
           industry?: string | null
           key_differentiators?: string[] | null
+          legal_business_name?: string | null
+          long_description?: string | null
+          name_address_change_details?: string | null
+          payment_methods?: string[] | null
+          process_description?: string | null
+          projects_completed?: number | null
           raw_analysis_data?: Json | null
+          satisfaction_guarantee_text?: string | null
+          service_areas?: string[] | null
           share_token?: string | null
+          short_description?: string | null
+          social_profiles?: Json | null
           status?: string | null
           tagline?: string | null
           target_audience?: string | null
@@ -95,17 +146,43 @@ export type Database = {
           updated_at?: string | null
           user_email: string
           website_url: string
+          years_experience?: number | null
         }
         Update: {
+          about_us_text?: string | null
+          audience_questions?: Json | null
+          awards_partnerships?: string[] | null
           brand_colors?: string[] | null
+          business_category?: string | null
+          business_email?: string | null
+          business_name_address_changed?: boolean | null
+          business_opening_date?: string | null
+          business_phone?: string | null
+          business_secondary_categories?: string[] | null
+          business_type?: string | null
+          company_additional_info?: string | null
+          company_ein?: string | null
           company_name?: string | null
+          contact_additional_info?: string | null
+          contact_form_fields?: string[] | null
           core_services?: string[] | null
           created_at?: string | null
+          hours_of_operation?: Json | null
           id?: string
           industry?: string | null
           key_differentiators?: string[] | null
+          legal_business_name?: string | null
+          long_description?: string | null
+          name_address_change_details?: string | null
+          payment_methods?: string[] | null
+          process_description?: string | null
+          projects_completed?: number | null
           raw_analysis_data?: Json | null
+          satisfaction_guarantee_text?: string | null
+          service_areas?: string[] | null
           share_token?: string | null
+          short_description?: string | null
+          social_profiles?: Json | null
           status?: string | null
           tagline?: string | null
           target_audience?: string | null
@@ -113,6 +190,7 @@ export type Database = {
           updated_at?: string | null
           user_email?: string
           website_url?: string
+          years_experience?: number | null
         }
         Relationships: []
       }
