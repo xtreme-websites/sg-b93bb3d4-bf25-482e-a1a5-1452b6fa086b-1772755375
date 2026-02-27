@@ -40,6 +40,9 @@ export default async function handler(
     }
     
     console.log(`✅ Crawled ${crawlResult.pages.length} pages`);
+    if (crawlResult.socialLinks) {
+      console.log("🔗 Found social links via crawler:", crawlResult.socialLinks);
+    }
 
     // 2. Map crawler output to Analyzer expected format
     // Crawler returns: { description, text, ... }
@@ -71,6 +74,18 @@ export default async function handler(
       sectionData = await analyzer.enhanceCompanyInfo(pagesForAnalysis);
     } else if (section === "contact") {
       sectionData = await analyzer.enhanceContactInfo(pagesForAnalysis);
+      
+      // Merge crawled social links if AI missed them
+      if (crawlResult.socialLinks) {
+        sectionData.social_links = {
+          facebook: sectionData.social_links?.facebook || crawlResult.socialLinks.facebook || null,
+          instagram: sectionData.social_links?.instagram || crawlResult.socialLinks.instagram || null,
+          twitter: sectionData.social_links?.twitter || crawlResult.socialLinks.twitter || null,
+          linkedin: sectionData.social_links?.linkedin || crawlResult.socialLinks.linkedin || null,
+          tiktok: sectionData.social_links?.tiktok || crawlResult.socialLinks.tiktok || null,
+          pinterest: sectionData.social_links?.pinterest || crawlResult.socialLinks.pinterest || null
+        };
+      }
     } else if (section === "services") {
       sectionData = await analyzer.enhanceServices(pagesForAnalysis);
     } else if (section === "audience") {
@@ -119,7 +134,7 @@ export default async function handler(
       .eq("id", profileId)
       .single();
       
-    const currentRawData = currentProfile?.raw_analysis_data || {};
+    const currentRawData = (currentProfile?.raw_analysis_data as object) || {};
     updateData.raw_analysis_data = {
       ...currentRawData,
       [`enhanced_${section}`]: sectionData,

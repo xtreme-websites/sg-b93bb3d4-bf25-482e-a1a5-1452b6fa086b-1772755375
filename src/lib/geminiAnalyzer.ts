@@ -190,21 +190,33 @@ INSTRUCTIONS:
 
   // Quick analysis for initial dashboard load (Company + Contact Info)
   async analyzeQuick(pages: PageContent[]): Promise<Partial<BrandDNA>> {
-    if (pages.length === 0) {
-      throw new Error("No pages to analyze");
-    }
+    try {
+      // Safely handle pages array
+      if (!Array.isArray(pages) || pages.length === 0) {
+        throw new Error("No pages provided for analysis");
+      }
 
-    const pagesText = pages.map((page, idx) => `
-=== PAGE ${idx + 1}: ${page.url} ===
-TITLE: ${page.title}
-META: ${page.metaDescription}
-HEADINGS: ${page.headings.join(" | ")}
-CONTENT: ${page.content.slice(0, 800)}
-`).join("\n");
+      // Combine page content with safety checks
+      const combinedContent = pages
+        .map((p) => {
+          // Handle potential variation in property names (text vs content)
+          const pAny = p as any;
+          const text = p.content || pAny.text || "";
+          const title = p.title || "";
+          const desc = p.metaDescription || pAny.description || "";
+          
+          // Only slice if content exists
+          return `
+Page: ${title}
+Description: ${desc}
+Content: ${text ? text.slice(0, 5000) : "No content available"}
+          `.trim();
+        })
+        .join("\n\n");
 
-    const quickPrompt = `Extract brand information focusing on Company Info and Contact Info from this website. Return ONLY valid JSON (no markdown):
+      const quickPrompt = `Extract brand information focusing on Company Info and Contact Info from this website. Return ONLY valid JSON (no markdown):
 
-${pagesText}
+${combinedContent}
 
 {
   "company_name": "Official company name",
@@ -239,7 +251,6 @@ ${pagesText}
   }
 }`;
 
-    try {
       const result = await this.model.generateContent(quickPrompt);
       const responseText = result.response.text();
 
