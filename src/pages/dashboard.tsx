@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface BrandProfile {
   id: string;
@@ -81,6 +82,7 @@ const sections = [
   { id: "audience" as Section, label: "Audience Info", icon: Users }
 ];
 
+// Payment methods constant
 const PAYMENT_METHODS = [
   "Cash",
   "Check", 
@@ -262,39 +264,40 @@ export default function Dashboard() {
     }
   };
 
-  const handleEnhanceSection = async (section: Section) => {
-    const id = Array.isArray(profileId) ? profileId[0] : profileId;
-    if (!id || !profile) return;
-
+  const handleEnhanceSection = async (section: "company" | "contact" | "services" | "audience") => {
+    if (!profile?.id) return;
+    
     setEnhancingSection(section);
+    
     try {
       const response = await fetch("/api/enhance-section", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profile_id: id,
+          profileId: profile.id,
           section,
-          website_url: profile.website_url
-        })
+          websiteUrl: profile.website_url,
+        }),
       });
 
       if (!response.ok) {
-        throw new Error("Enhancement failed");
+        throw new Error(`Failed to enhance ${section}`);
       }
 
       const result = await response.json();
       
-      // Reload profile to get updated data
-      await loadProfile(id);
+      // Reload the profile data to show the enhanced content
+      await loadProfile(profile.id);
       
       toast({
         title: "Enhanced!",
         description: `${section.charAt(0).toUpperCase() + section.slice(1)} section has been enhanced with AI`
       });
     } catch (error) {
+      console.error(`Error enhancing ${section}:`, error);
       toast({
         title: "Error",
-        description: "Failed to enhance section",
+        description: `Failed to enhance ${section} section. Please try again.`,
         variant: "destructive"
       });
     } finally {
@@ -995,65 +998,25 @@ export default function Dashboard() {
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                         {PAYMENT_METHODS.map((method) => (
                           <div key={method} className="flex items-center space-x-2">
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               id={`payment-${method}`}
-                              checked={(profile.payment_methods || []).includes(method)}
-                              onChange={(e) => {
-                                const currentMethods = profile.payment_methods || [];
-                                const newMethods = e.target.checked
-                                  ? [...currentMethods, method]
-                                  : currentMethods.filter(m => m !== method);
-                                setProfile({ ...profile, payment_methods: newMethods });
+                              checked={profile.payment_methods?.includes(method)}
+                              onCheckedChange={(checked) => {
+                                const current = profile.payment_methods || [];
+                                const updated = checked
+                                  ? [...current, method]
+                                  : current.filter((m) => m !== method);
+                                setProfile({ ...profile, payment_methods: updated });
                               }}
-                              className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary cursor-pointer"
                             />
-                            <label htmlFor={`payment-${method}`} className="text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                            <label
+                              htmlFor={`payment-${method}`}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                            >
                               {method}
                             </label>
                           </div>
                         ))}
-                      </div>
-
-                      <div className="pt-2 border-t mt-2">
-                        <Label className="text-xs text-muted-foreground mb-2 block">Or add custom method:</Label>
-                        <div className="flex gap-2">
-                          <Input 
-                            id="custom-payment" 
-                            placeholder="Enter other payment method" 
-                            className="max-w-xs h-8 text-sm"
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                const input = e.currentTarget;
-                                const val = input.value.trim();
-                                if (val && !(profile.payment_methods || []).includes(val)) {
-                                  setProfile({
-                                    ...profile,
-                                    payment_methods: [...(profile.payment_methods || []), val]
-                                  });
-                                  input.value = "";
-                                }
-                              }
-                            }}
-                          />
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => {
-                              const input = document.getElementById("custom-payment") as HTMLInputElement;
-                              const val = input.value.trim();
-                              if (val && !(profile.payment_methods || []).includes(val)) {
-                                setProfile({
-                                  ...profile,
-                                  payment_methods: [...(profile.payment_methods || []), val]
-                                });
-                                input.value = "";
-                              }
-                            }}
-                          >
-                            Add
-                          </Button>
-                        </div>
                       </div>
                     </div>
                   </CardContent>

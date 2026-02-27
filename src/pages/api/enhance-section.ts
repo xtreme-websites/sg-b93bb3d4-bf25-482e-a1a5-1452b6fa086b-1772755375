@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 
 interface EnhanceRequest {
-  profile_id: string;
+  profileId: string;
   section: "company" | "contact" | "services" | "audience";
-  website_url: string;
+  websiteUrl: string;
 }
 
 export default async function handler(
@@ -14,77 +14,73 @@ export default async function handler(
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { profile_id, section, website_url }: EnhanceRequest = req.body;
+  const { profileId, section, websiteUrl }: EnhanceRequest = req.body;
 
-  if (!profile_id || !section || !website_url) {
+  if (!profileId || !section || !websiteUrl) {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
   try {
-    console.log(`=== Enhancing ${section} section for profile ${profile_id}`);
+    console.log(`=== Enhancing ${section} section for profile ${profileId}`);
     
-    // Lazy load dependencies
+    // Lazy load dependencies to avoid initialization errors
     const { WebsiteCrawler } = await import("@/lib/crawler");
     const { GeminiAnalyzer } = await import("@/lib/geminiAnalyzer");
     const { OpenAIAnalyzer } = await import("@/lib/openaiAnalyzer");
     const { supabase } = await import("@/integrations/supabase/client");
     
-    // 1. Deep crawl for this section (25 pages)
-    console.log(`Step 1: Deep crawling website (25 pages for ${section})...`);
-    const crawler = new WebsiteCrawler(website_url, 25);
+    // 1. Crawl website (10 pages for focused enhancement)
+    console.log(`Step 1: Crawling website for ${section}...`);
+    const crawler = new WebsiteCrawler(websiteUrl, 10);
     const crawlResult = await crawler.crawl();
-    const pages = crawlResult.pages;
-    console.log(`✅ Crawled ${pages.length} pages`);
-
-    if (pages.length === 0) {
+    
+    if (!crawlResult.pages || crawlResult.pages.length === 0) {
       console.error("❌ No pages extracted");
       return res.status(400).json({ error: "Could not extract content from website" });
     }
-
-    // 2. Run focused AI analysis for this section only
-    let sectionData: any;
-    const geminiKey = process.env.GEMINI_API_KEY;
-    const openaiKey = process.env.OPENAI_API_KEY;
-
-    console.log(`Step 2: Running focused AI analysis for ${section}...`);
     
-    // Section-specific prompts
-    const sectionPrompts: Record<string, string> = {
-      company: `Extract ONLY company information: business descriptions (short, long, about us), process explanation, years of experience, projects completed, legal name, business type, satisfaction guarantee, awards/partnerships.`,
-      contact: `Extract ONLY contact information: business email, phone, hours of operation, service areas, social media links (Facebook, Instagram, Twitter, LinkedIn, TikTok, Pinterest), payment methods accepted.`,
-      services: `Extract ONLY services information: detailed breakdown of each service including target demographic, client problems, solutions, key points, process steps, and FAQs for each service.`,
-      audience: `Extract ONLY audience information: target audience description, tone of voice, key differentiators, and common questions from potential customers with detailed answers.`
-    };
+    console.log(`✅ Crawled ${crawlResult.pages.length} pages`);
 
-    if (geminiKey) {
-      try {
-        console.log("Attempting focused analysis with Gemini...");
-        const geminiAnalyzer = new GeminiAnalyzer(geminiKey);
-        sectionData = await geminiAnalyzer.analyzeBrand(pages);
-        console.log("✅ Gemini analysis successful");
-      } catch (geminiError: any) {
-        console.error("⚠️ Gemini failed:", geminiError.message);
-        if (openaiKey) {
-          console.log("Falling back to OpenAI...");
-          const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
-          sectionData = await openaiAnalyzer.analyzeBrand(pages);
-          console.log("✅ OpenAI fallback successful");
-        } else {
-          throw new Error("Gemini failed and no OpenAI key available");
-        }
-      }
-    } else if (openaiKey) {
-      console.log("No Gemini key found, using OpenAI...");
-      const openaiAnalyzer = new OpenAIAnalyzer(openaiKey);
-      sectionData = await openaiAnalyzer.analyzeBrand(pages);
-      console.log("✅ OpenAI analysis successful");
+    // 2. Map crawler output to Analyzer expected format
+    // Crawler returns: { description, text, ... }
+    // Analyzer expects: { metaDescription, content, ... }
+    const pagesForAnalysis = crawlResult.pages.map(page => ({
+      url: page.url,
+      title: page.title,
+      metaDescription: page.description,
+      content: page.text
+    }));
+
+    // 3. Initialize AI Analyzer
+    let analyzer: any;
+    if (process.env.GEMINI_API_KEY) {
+      analyzer = new GeminiAnalyzer(process.env.GEMINI_API_KEY);
+      console.log("Using Gemini Analyzer");
+    } else if (process.env.OPENAI_API_KEY) {
+      analyzer = new OpenAIAnalyzer(process.env.OPENAI_API_KEY);
+      console.log("Using OpenAI Analyzer");
     } else {
       throw new Error("No AI API keys configured");
     }
 
-    // 3. Update only the relevant section fields in the database
-    console.log(`Step 3: Updating ${section} section in database...`);
+    // 4. Enhance specific section
+    console.log(`Step 2: Enhancing ${section} info...`);
+    let sectionData: any;
     
+    if (section === "company") {
+      sectionData = await analyzer.enhanceCompanyInfo(pagesForAnalysis);
+    } else if (section === "contact") {
+      sectionData = await analyzer.enhanceContactInfo(pagesForAnalysis);
+    } else if (section === "services") {
+      sectionData = await analyzer.enhanceServices(pagesForAnalysis);
+    } else if (section === "audience") {
+      sectionData = await analyzer.enhanceAudience(pagesForAnalysis);
+    } else {
+      throw new Error(`Unknown section: ${section}`);
+    }
+
+    // 5. Update Database
+    console.log(`Step 3: Updating database for ${section}...`);
     const updateData: any = {};
     
     if (section === "company") {
@@ -115,16 +111,31 @@ export default async function handler(
       updateData.audience_questions = sectionData.audience_questions;
     }
 
+    // Add raw data for debugging/reference
+    // We merge it with existing raw data to not lose other sections
+    const { data: currentProfile } = await supabase
+      .from("brand_profiles")
+      .select("raw_analysis_data")
+      .eq("id", profileId)
+      .single();
+      
+    const currentRawData = currentProfile?.raw_analysis_data || {};
+    updateData.raw_analysis_data = {
+      ...currentRawData,
+      [`enhanced_${section}`]: sectionData,
+      last_updated: new Date().toISOString()
+    };
+
     const { data: updatedProfile, error: dbError } = await supabase
       .from("brand_profiles")
       .update(updateData)
-      .eq("id", profile_id)
+      .eq("id", profileId)
       .select()
       .single();
 
     if (dbError) {
       console.error("❌ Database error:", dbError);
-      return res.status(500).json({ error: "Failed to update profile", details: dbError.message });
+      throw new Error(`Database update failed: ${dbError.message}`);
     }
 
     console.log(`✅ ${section} section enhanced successfully!`);
@@ -136,7 +147,6 @@ export default async function handler(
 
   } catch (error: any) {
     console.error(`❌ Enhancement error for ${section}:`, error);
-    console.error("Error stack:", error.stack);
     return res.status(500).json({ 
       error: error.message || "Enhancement failed",
       details: error.toString()
