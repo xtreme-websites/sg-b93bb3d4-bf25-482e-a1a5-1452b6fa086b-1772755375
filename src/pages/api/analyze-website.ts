@@ -76,6 +76,33 @@ export default async function handler(
         key_differentiators: analysis.key_differentiators,
         brand_colors: analysis.color_palette,
         industry: analysis.industry,
+        
+        // Company Info
+        short_description: analysis.short_description,
+        long_description: analysis.long_description,
+        about_us: analysis.about_us,
+        process_explanation: analysis.process_explanation,
+        years_experience: analysis.years_experience,
+        projects_completed: analysis.projects_completed,
+        legal_name: analysis.legal_name,
+        business_type: analysis.business_type,
+        satisfaction_guarantee: analysis.satisfaction_guarantee,
+        awards_partnerships: analysis.awards_partnerships,
+        
+        // Contact Info
+        business_email: analysis.business_email,
+        business_phone: analysis.business_phone,
+        business_category: analysis.business_category,
+        secondary_categories: analysis.secondary_categories,
+        hours_operation: analysis.hours_operation,
+        service_areas: analysis.service_areas,
+        social_links: analysis.social_links,
+        payment_methods: analysis.payment_methods,
+        
+        // Services & Audience
+        services_detailed: analysis.services_detailed,
+        audience_questions: analysis.audience_questions,
+        
         status: "draft",
         raw_analysis_data: analysis as any
       })
